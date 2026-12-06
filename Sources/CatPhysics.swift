@@ -115,9 +115,9 @@ enum EyeColorTheme: String, CaseIterable {
         case .warmAmber:       return NSColor(calibratedRed: 0.98, green: 0.76, blue: 0.22, alpha: 1.0)
         case .iceCyan:         return NSColor(calibratedRed: 0.45, green: 0.92, blue: 0.96, alpha: 1.0)
         case .referenceHazel:  return NSColor(calibratedRed: 218.0/255, green: 178.0/255, blue: 87.0/255, alpha: 1)
-        case .yigeEmerald:     return NSColor(srgbRed: 0.59, green: 0.87, blue: 0.77, alpha: 1.0) // #97DEC5
-        case .dobbySeafoam:    return NSColor(calibratedRed: 111.0/255, green: 161.0/255, blue: 147.0/255, alpha: 1.0) // #6FA193
-        case .datouLakeGreen:    return NSColor(calibratedRed: 94.0/255, green: 143.0/255, blue: 128.0/255, alpha: 1.0) // #5E8F80
+        case .yigeEmerald:     return NSColor(srgbRed: 203.0/255, green: 227.0/255, blue: 219.0/255, alpha: 1.0) // #CBE3DB
+        case .dobbySeafoam:    return NSColor(calibratedRed: 159.0/255, green: 209.0/255, blue: 191.0/255, alpha: 1.0) // #9FD1BF
+        case .datouLakeGreen:  return NSColor(calibratedRed: 118.0/255, green: 178.0/255, blue: 158.0/255, alpha: 1.0) // #76B29E
         case .tagoreOceanBlue:   return NSColor(calibratedRed: 53.0/255, green: 114.0/255, blue: 166.0/255, alpha: 1.0) // #3572A6
         case .gougouGoldenAmber: return NSColor(srgbRed: 0.925, green: 0.659, blue: 0.180, alpha: 1.0) // #ECA82E
         case .devonOliveAmber:   return NSColor(srgbRed: 0.769, green: 0.604, blue: 0.227, alpha: 1.0) // #C49A3A
@@ -136,9 +136,9 @@ enum EyeColorTheme: String, CaseIterable {
         case .warmAmber:       return NSColor(calibratedRed: 0.98, green: 0.74, blue: 0.20, alpha: 0.85)
         case .iceCyan:         return NSColor(calibratedRed: 0.42, green: 0.90, blue: 0.98, alpha: 0.85)
         case .referenceHazel:  return NSColor(calibratedRed: 218.0/255, green: 178.0/255, blue: 87.0/255, alpha: 0.85)
-        case .yigeEmerald:     return NSColor(srgbRed: 0.76, green: 0.95, blue: 0.88, alpha: 1.0) // #C2F2E0
-        case .dobbySeafoam:    return NSColor(calibratedRed: 158.0/255, green: 200.0/255, blue: 186.0/255, alpha: 0.85) // #9EC8BA
-        case .datouLakeGreen:    return NSColor(calibratedRed: 139.0/255, green: 186.0/255, blue: 169.0/255, alpha: 0.85) // #8BBAA9
+        case .yigeEmerald:     return NSColor(srgbRed: 227.0/255, green: 244.0/255, blue: 238.0/255, alpha: 1.0) // #E3F4EE
+        case .dobbySeafoam:    return NSColor(calibratedRed: 196.0/255, green: 233.0/255, blue: 218.0/255, alpha: 0.85) // #C4E9DA
+        case .datouLakeGreen:  return NSColor(calibratedRed: 165.0/255, green: 214.0/255, blue: 197.0/255, alpha: 0.85) // #A5D6C5
         case .tagoreOceanBlue:   return NSColor(calibratedRed: 99.0/255, green: 164.0/255, blue: 212.0/255, alpha: 0.85) // #63A4D4
         case .gougouGoldenAmber: return NSColor(srgbRed: 1.0, green: 0.820, blue: 0.400, alpha: 1.0) // #FFD166
         case .devonOliveAmber:   return NSColor(srgbRed: 0.871, green: 0.753, blue: 0.329, alpha: 1.0) // #DEC054

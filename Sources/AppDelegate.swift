@@ -1854,6 +1854,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         permissionGuideWindow?.refreshCopy()
         hotkeyRecorderPanel?.refreshCopy()
         WelcomeGuideWindowController.shared.refreshLanguage()
+        UpdateManager.shared.refreshLanguage()
         overlayWindow.catView.needsDisplay = true
         wakeRenderLoopIfNeeded(forceActive: true)
     }

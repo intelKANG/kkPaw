@@ -102,7 +102,7 @@ enum CatRenderer {
         case .chinchillaYige: return .hex(0xFAFBFD)
         case .munchkinDobby:  return .hex(0xD4CEC3)
         case .goldenDatou:    return .hex(0xE7BF8E)
-        case .ragdollTagore:   return .hex(0xFAF9F6)
+        case .ragdollTagore:   return .hex(0x4A3528)
         case .blueWhiteGougou: return .hex(0xF8F8F6)
         case .devonRex:        return .hex(0xF4EFE8)
         default:              return bodyRGBA(coat)
@@ -119,7 +119,7 @@ enum CatRenderer {
         case .chinchillaYige: return .hex(0xFFFFFF)
         case .munchkinDobby:  return .hex(0xF9F8F5)
         case .goldenDatou:    return .hex(0xDFC199)
-        case .ragdollTagore:  return .hex(0xFAF9F6)
+        case .ragdollTagore:  return .hex(0xF6F1EA)
         case .blueWhiteGougou: return .hex(0xFAFBFD)
         case .devonRex:        return .hex(0xF8F5F0)
         case .siamese:        return siamesePointRGBA
@@ -136,7 +136,7 @@ enum CatRenderer {
         case .chinchillaYige: return .hex(0xF6F8FB)
         case .munchkinDobby:  return .hex(0xC4BDB1)
         case .goldenDatou:    return .hex(0xD9A76E)
-        case .ragdollTagore:  return .hex(0x231A16)
+        case .ragdollTagore:  return .hex(0x36261E)
         case .blueWhiteGougou: return .hex(0x363B43)
         case .devonRex:        return .hex(0x665040)
         case .siamese:        return siamesePointRGBA
@@ -173,9 +173,9 @@ enum CatRenderer {
         case .warmAmber:       return RGBA(0.98, 0.76, 0.22, 1.0)
         case .iceCyan:         return RGBA(0.45, 0.92, 0.96, 1.0)
         case .referenceHazel:  return RGBA(218.0 / 255.0, 178.0 / 255.0, 87.0 / 255.0, 1.0)
-        case .yigeEmerald:     return .hex(0x96E0C6)
-        case .dobbySeafoam:    return .hex(0x6FA193)
-        case .datouLakeGreen:  return .hex(0x5E8F80)
+        case .yigeEmerald:     return .hex(0xCBE3DB)
+        case .dobbySeafoam:    return .hex(0x9FD1BF)
+        case .datouLakeGreen:  return .hex(0x76B29E)
         case .tagoreOceanBlue: return .hex(0x3572A6)
         case .gougouGoldenAmber: return .hex(0xECA82E)
         case .devonOliveAmber:   return .hex(0xC49A3A)
@@ -194,9 +194,9 @@ enum CatRenderer {
         case .warmAmber:       return RGBA(0.98, 0.74, 0.20, 0.85)
         case .iceCyan:         return RGBA(0.42, 0.90, 0.98, 0.85)
         case .referenceHazel:  return RGBA(218.0 / 255.0, 178.0 / 255.0, 87.0 / 255.0, 0.85)
-        case .yigeEmerald:     return .hex(0xC4F4E2, 0.85)
-        case .dobbySeafoam:    return .hex(0x9EC8BA, 0.85)
-        case .datouLakeGreen:  return .hex(0x8BBAA9, 0.85)
+        case .yigeEmerald:     return .hex(0xE3F4EE, 0.85)
+        case .dobbySeafoam:    return .hex(0xC4E9DA, 0.85)
+        case .datouLakeGreen:  return .hex(0xA5D6C5, 0.85)
         case .tagoreOceanBlue: return .hex(0x63A4D4, 0.85)
         case .gougouGoldenAmber: return .hex(0xFFD166, 0.85)
         case .devonOliveAmber:   return .hex(0xDEC054, 0.85)
@@ -523,29 +523,29 @@ enum CatRenderer {
     private static let ragdollTagoreBodyGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0xEDE7DF).cgColor, // Airy frosted oatmeal-cream head/temples
-            RGBA.hex(0xD8CEC1).cgColor, // Warm silver-oatmeal neck
-            RGBA.hex(0x6A5240).cgColor, // Roasted walnut shoulders
-            RGBA.hex(0x433024).cgColor  // Deep seal lower flanks
+            RGBA.hex(0xEDE5DA).cgColor, // Airy frosted oatmeal-cream crown/temples
+            RGBA.hex(0xDFD2C1).cgColor, // Warm creamy-oatmeal cheeks & upper neck
+            RGBA.hex(0xB89F88).cgColor, // Soft smoky-fawn upper shoulders (zero horizontal step!)
+            RGBA.hex(0x785E4B).cgColor, // Warm milk-chocolate mid-flanks
+            RGBA.hex(0x4E382A).cgColor  // Deep walnut-seal lower haunches
         ] as CFArray,
-        locations: [0.0, 0.26, 0.58, 1.0]
+        locations: [0.0, 0.24, 0.46, 0.74, 1.0]
     )
     private static let ragdollTagoreLimbGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0xFAF9F6, 0.0).cgColor,  // Melts seamlessly out of snow-white chest mane
-            RGBA.hex(0xFAF9F6, 0.98).cgColor, // Snow-white shoulder
-            RGBA.hex(0xF4EFE7, 1.0).cgColor,  // Upper arm stays snow-white across entire chest mane zone
-            RGBA.hex(0x755E4E, 1.0).cgColor,  // Warm muted walnut-seal mid-forearm
-            RGBA.hex(0x564235, 1.0).cgColor   // Soft walnut-seal lower forearm before mitten cuff
+            RGBA.hex(0x8C735F, 0.0).cgColor,  // Melts softly out from underneath creamy chest ruff
+            RGBA.hex(0x68503F, 0.95).cgColor, // Warm cocoa-taupe upper arm
+            RGBA.hex(0x4A3528, 1.0).cgColor,  // Rich solid Seal Mitted mid-forearm
+            RGBA.hex(0x3B281E, 1.0).cgColor   // Deep seal-espresso wrist before white mitten
         ] as CFArray,
-        locations: [0.0, 0.12, 0.48, 0.66, 0.76]
+        locations: [0.0, 0.18, 0.48, 0.74]
     )
     private static let ragdollTagoreCuffGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0xFAF9F6, 0.0).cgColor,
-            RGBA.hex(0xFAF9F6, 1.0).cgColor
+            RGBA.hex(0xF6F1EA, 0.0).cgColor,
+            RGBA.hex(0xF6F1EA, 1.0).cgColor
         ] as CFArray,
         locations: [0.72, 0.84]
     )
@@ -583,67 +583,67 @@ enum CatRenderer {
     private static let ragdollTailPlumeGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0x261B16).cgColor,
-            RGBA.hex(0x18120F).cgColor
+            RGBA.hex(0x382820).cgColor,
+            RGBA.hex(0x241914).cgColor
         ] as CFArray,
         locations: [0.0, 1.0]
     )
     private static let yigeEmeraldIrisGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0x66B89D).cgColor, // Light clear jade-mint outer ring
-            RGBA.hex(0x96E0C6).cgColor, // Bright pale emerald-mint
-            RGBA.hex(0xC4F4E2).cgColor, // Icy celadon crystal
-            RGBA.hex(0xECFEF7).cgColor  // Luminous sea-glass highlight around pupil
+            RGBA.hex(0xADCBC1).cgColor, // Frosted icy celadon upper tone
+            RGBA.hex(0xCBE3DB).cgColor, // Pale water-glass silver-celadon body
+            RGBA.hex(0xE3F4EE).cgColor, // Crystalline pale aqua-celadon
+            RGBA.hex(0xF4FCFA).cgColor  // Luminous water-glass highlight around pupil
         ] as CFArray,
-        locations: [0.0, 0.35, 0.72, 1.0]
+        locations: [0.0, 0.34, 0.72, 1.0]
     )
     private static let yigeEmeraldLimbalGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0xC4F4E2, 0.0).cgColor,
-            RGBA.hex(0x56A38A, 0.28).cgColor,
-            RGBA.hex(0x224238, 0.85).cgColor
+            RGBA.hex(0xE3F4EE, 0.0).cgColor,
+            RGBA.hex(0x8AB0A4, 0.14).cgColor,
+            RGBA.hex(0x4A695F, 0.50).cgColor
         ] as CFArray,
-        locations: [0.0, 0.78, 1.0]
+        locations: [0.0, 0.85, 1.0]
     )
     private static let dobbySeafoamIrisGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0x365950).cgColor,
-            RGBA.hex(0x6FA193).cgColor,
-            RGBA.hex(0x9EC8BA).cgColor,
-            RGBA.hex(0xBEE0D4).cgColor
+            RGBA.hex(0x78B09D).cgColor,
+            RGBA.hex(0x9FD1BF).cgColor,
+            RGBA.hex(0xC4E9DA).cgColor,
+            RGBA.hex(0xE4F8EF).cgColor
         ] as CFArray,
         locations: [0.0, 0.34, 0.74, 1.0]
     )
     private static let dobbySeafoamLimbalGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0x9EC8BA, 0.0).cgColor,
-            RGBA.hex(0x365950, 0.34).cgColor,
-            RGBA.hex(0x1E332D, 0.88).cgColor
+            RGBA.hex(0xC4E9DA, 0.0).cgColor,
+            RGBA.hex(0x639684, 0.18).cgColor,
+            RGBA.hex(0x35574C, 0.60).cgColor
         ] as CFArray,
-        locations: [0.0, 0.75, 1.0]
+        locations: [0.0, 0.83, 1.0]
     )
     private static let datouLakeGreenIrisGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0x2D4F46).cgColor,
-            RGBA.hex(0x5E8F80).cgColor,
-            RGBA.hex(0x8BBAA9).cgColor,
-            RGBA.hex(0xAED4C5).cgColor
+            RGBA.hex(0x4A7D6E).cgColor,
+            RGBA.hex(0x76B29E).cgColor,
+            RGBA.hex(0xA5D6C5).cgColor,
+            RGBA.hex(0xCDEEE2).cgColor
         ] as CFArray,
         locations: [0.0, 0.34, 0.74, 1.0]
     )
     private static let datouLakeGreenLimbalGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
         colors: [
-            RGBA.hex(0x8BBAA9, 0.0).cgColor,
-            RGBA.hex(0x2D4F46, 0.34).cgColor,
-            RGBA.hex(0x192F29, 0.88).cgColor
+            RGBA.hex(0xA5D6C5, 0.0).cgColor,
+            RGBA.hex(0x427062, 0.24).cgColor,
+            RGBA.hex(0x24423A, 0.70).cgColor
         ] as CFArray,
-        locations: [0.0, 0.75, 1.0]
+        locations: [0.0, 0.80, 1.0]
     )
     private static let tagoreOceanBlueIrisGradient: CGGradient? = CGGradient(
         colorsSpace: sharedRGBSpace,
@@ -1906,8 +1906,8 @@ enum CatRenderer {
             pawFilter: skipOverriddenPaws ? .skipOverridden : .all
         )
 
-        // 8a. Lightweight longhair upper collar fringe draping naturally over top arm roots (zero clipping!)
-        if isLonghairCoat(coat) && lieS < 0.35 && physics.assignedAccessory == .none {
+        // 8a. Lightweight longhair upper collar fringe draping naturally over top arm roots (Chinchilla Yige only; Tagore's seal forearms emerge cleanly below his chest plume!)
+        if coat == .chinchillaYige && lieS < 0.35 && physics.assignedAccessory == .none {
             drawLonghairChestMane(
                 in: ctx,
                 seatX: seatX,
@@ -2865,34 +2865,16 @@ enum CatRenderer {
             RGBA.hex(0x8D7050, 0.24).setFill(in: ctx)
             ctx.fillEllipse(in: CGRect(x: -24.0, y: headY - headH, width: 48.0, height: 15.0))
         } else if coat == .ragdollTagore {
-            // Tagore: roasted walnut/seal shoulders & flanks + feathered snow-white chest mane/belly + frosted oatmeal-cream skull + smooth feathered radial seal mask!
-            RGBA.hex(0x6A5240, 0.90).setFill(in: ctx)
-            ctx.fill(CGRect(x: -bellyW - 6, y: neckY - 2, width: (bellyW + 6) * 2, height: bodyLen + 20))
-            RGBA.hex(0xFAF8F4, 0.98).setFill(in: ctx)
-            ctx.fillEllipse(in: CGRect(x: -bellyW * 0.58, y: neckY - 3.0, width: bellyW * 1.16, height: bodyLen * 0.90))
-            // Feathered snow-white chest mane fringe softly U-curved below chin
-            let tagMane = CGMutablePath()
-            tagMane.move(to: CGPoint(x: -29.0, y: neckY + 2.5))
-            tagMane.addQuadCurve(to: CGPoint(x: 29.0, y: neckY + 2.5), control: CGPoint(x: 0.0, y: neckY - 4.0))
-            tagMane.addQuadCurve(to: CGPoint(x: 20.5, y: neckY + 16.5), control: CGPoint(x: 27.5, y: neckY + 10.5))
-            tagMane.addQuadCurve(to: CGPoint(x: 11.0, y: neckY + 13.0), control: CGPoint(x: 15.5, y: neckY + 15.5))
-            tagMane.addQuadCurve(to: CGPoint(x: 0.0, y: neckY + 24.5), control: CGPoint(x: 6.0, y: neckY + 21.0))
-            tagMane.addQuadCurve(to: CGPoint(x: -11.0, y: neckY + 13.0), control: CGPoint(x: -6.0, y: neckY + 21.0))
-            tagMane.addQuadCurve(to: CGPoint(x: -20.5, y: neckY + 16.5), control: CGPoint(x: -15.5, y: neckY + 15.5))
-            tagMane.addQuadCurve(to: CGPoint(x: -29.0, y: neckY + 2.5), control: CGPoint(x: -27.5, y: neckY + 10.5))
-            tagMane.closeSubpath()
-            RGBA.hex(0xFAF8F4, 0.98).setFill(in: ctx)
-            ctx.addPath(tagMane)
-            ctx.fillPath()
-            RGBA.hex(0xD6CEC3, 0.56).setStroke(in: ctx)
-            ctx.setLineWidth(1.0)
-            ctx.addPath(tagMane)
-            ctx.strokePath()
+            // Tagore: silky stepless oatmeal-to-walnut body gradient + seamless chin-to-chest milky-ivory cloud plume + feathered radial seal mask!
+            RGBA.hex(0x4A3528, 0.28).setFill(in: ctx)
+            ctx.fill(CGRect(x: -bellyW - 6, y: neckY + bodyLen * 0.28, width: (bellyW + 6) * 2, height: bodyLen * 0.82))
+            RGBA.hex(0xF5EFE6, 0.96).setFill(in: ctx)
+            ctx.fillEllipse(in: CGRect(x: -bellyW * 0.56, y: neckY + 2.0, width: bellyW * 1.12, height: bodyLen * 0.86))
 
             // Smooth 2.5D feathered radial seal-point mask (NO harsh geometric blocks!)
             ctx.saveGState()
             ctx.translateBy(x: 0, y: headY)
-            // Layer 1: Soft forehead flame leaving frosted #EDE7DF cream temples exposed
+            // Layer 1: Soft forehead flame leaving frosted #EDE5DA cream temples exposed
             ctx.saveGState()
             ctx.translateBy(x: 0, y: -10.0)
             ctx.scaleBy(x: 0.76, y: 1.02)
@@ -2916,9 +2898,36 @@ enum CatRenderer {
                 ctx.drawRadialGradient(coreGrad, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 20.5, options: [.drawsBeforeStartLocation])
             }
             ctx.restoreGState()
-            // Compact natural creamy-white lower chin tuft (strictly below mouth, rx = 11.5!)
-            RGBA.hex(0xFAF9F6, 0.96).setFill(in: ctx)
-            ctx.fillEllipse(in: CGRect(x: -11.5, y: 15.2, width: 23.0, height: 9.2))
+            // Continuous chin-to-chest milky-ivory cloud plume (ZERO brown neck gap!)
+            let scruffPlume = CGMutablePath()
+            scruffPlume.move(to: CGPoint(x: -11.0, y: 15.8))
+            scruffPlume.addQuadCurve(to: CGPoint(x: 11.0, y: 15.8), control: CGPoint(x: 0.0, y: 13.6))
+            scruffPlume.addCurve(
+                to: CGPoint(x: 24.5, y: 36.5),
+                control1: CGPoint(x: 15.5, y: 20.5),
+                control2: CGPoint(x: 25.0, y: 27.5)
+            )
+            scruffPlume.addQuadCurve(to: CGPoint(x: 13.5, y: 46.5), control: CGPoint(x: 22.5, y: 45.0))
+            scruffPlume.addQuadCurve(to: CGPoint(x: 0.0, y: 51.5), control: CGPoint(x: 7.0, y: 51.5))
+            scruffPlume.addQuadCurve(to: CGPoint(x: -13.5, y: 46.5), control: CGPoint(x: -7.0, y: 51.5))
+            scruffPlume.addQuadCurve(to: CGPoint(x: -24.5, y: 36.5), control: CGPoint(x: -22.5, y: 45.0))
+            scruffPlume.addCurve(
+                to: CGPoint(x: -11.0, y: 15.8),
+                control1: CGPoint(x: -25.0, y: 27.5),
+                control2: CGPoint(x: -15.5, y: 20.5)
+            )
+            scruffPlume.closeSubpath()
+            RGBA.hex(0xF6F1E8, 0.98).setFill(in: ctx)
+            ctx.addPath(scruffPlume)
+            ctx.fillPath()
+            RGBA.hex(0xCBBBA8, 0.38).setStroke(in: ctx)
+            ctx.setLineWidth(1.0)
+            ctx.move(to: CGPoint(x: 24.5, y: 36.5))
+            ctx.addQuadCurve(to: CGPoint(x: 13.5, y: 46.5), control: CGPoint(x: 22.5, y: 45.0))
+            ctx.addQuadCurve(to: CGPoint(x: 0.0, y: 51.5), control: CGPoint(x: 7.0, y: 51.5))
+            ctx.addQuadCurve(to: CGPoint(x: -13.5, y: 46.5), control: CGPoint(x: -7.0, y: 51.5))
+            ctx.addQuadCurve(to: CGPoint(x: -24.5, y: 36.5), control: CGPoint(x: -22.5, y: 45.0))
+            ctx.strokePath()
             ctx.restoreGState()
         } else if coat == .blueWhiteGougou {
             // Gougou: snow-white base + asymmetrical British slate-blue ribcage patches (high white left neck/shoulder, continuous right cape) + slate hood + narrow `开脸八字` white blaze!
@@ -3067,55 +3076,31 @@ enum CatRenderer {
             ctx.setLineCap(.round)
             ctx.setLineJoin(.round)
             let hasHat = (physics.assignedHat != .none)
-            // Crown wisps
-            for (cx, ch, lean, centerTint): (CGFloat, CGFloat, CGFloat, Bool) in [
-                (-16.0, 5.8, -4.6, false),
-                ( -8.0, 7.2, -2.2, false),
-                (  0.0, 7.8,  0.4, true),
-                (  8.0, 7.2,  2.4, false),
-                ( 16.0, 5.8,  4.6, false)
-            ] {
-                if hasHat && abs(cx) < 7.0 { continue }
-                let sc: CGFloat = hasHat ? 0.78 : 1.0
-                let by = headY - headH + abs(cx) * abs(cx) * 0.010 + 1.8
-                let pL = CGPoint(x: cx - 3.8 * sc, y: by + 1.0)
-                let pR = CGPoint(x: cx + 3.8 * sc, y: by + 1.0)
-                let pTip = CGPoint(x: cx + lean * sc, y: by - ch * sc)
-                let cL = CGPoint(x: cx - 1.6 * sc + lean * 0.3 * sc, y: by - ch * 0.48 * sc)
-                let cR = CGPoint(x: cx + 1.6 * sc + lean * 0.4 * sc, y: by - ch * 0.42 * sc)
-                let wf = CGMutablePath()
-                wf.move(to: pL); wf.addQuadCurve(to: pTip, control: cL); wf.addQuadCurve(to: pR, control: cR); wf.closeSubpath()
-                let fillC: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.98) : (centerTint ? RGBA.hex(0x8C7868, 0.92) : RGBA.hex(0xEDE7DF, 0.98))
-                let edgeC: RGBA = isYige ? RGBA.hex(0xB8C2D0, 0.45) : RGBA.hex(0x9C8978, 0.45)
-                fillC.setFill(in: ctx); ctx.addPath(wf); ctx.fillPath()
-                let we = CGMutablePath()
-                we.move(to: pL); we.addQuadCurve(to: pTip, control: cL); we.addQuadCurve(to: pR, control: cR)
-                edgeC.setStroke(in: ctx); ctx.setLineWidth(0.90); ctx.addPath(we); ctx.strokePath()
-            }
-            // Sweeping cheek ruffs (4 lush overlapping longhair locks per side!)
-            let scruffCheekTufts: [(yT: CGFloat, yTip: CGFloat, yB: CGFloat, reach: CGFloat)] = [
-                (headY - 3.5, headY + 3.6,  headY + 8.6,  11.8),
-                (headY + 2.5, headY + 10.2, headY + 15.4, 15.2),
-                (headY + 8.8, headY + 16.4, headY + 21.0, 14.0),
-                (headY + 14.8, headY + 21.6, headY + 24.8, 11.2)
-            ]
-            let scruffFlankFracs: [CGFloat] = [0.18, 0.42, 0.66, 0.86]
+            // Silky center-parted longhair crown loft (plush rounded dome + backlit halo — zero vertical spikes!)
+            drawLonghairCrownLoft(
+                in: ctx,
+                isYige: isYige,
+                hasHat: hasHat,
+                crownY: headY - headH,
+                shiftX: 0.0,
+                curveCoeff: 0.010,
+                mapPoint: { CGPoint(x: $0, y: $1) }
+            )
+            // Sweeping cheek ruffs (lush 4-lock on Yige; softer 3-sweep plush Ragdoll cheeks on Tagore!)
+            let scruffCheekTufts: [(yT: CGFloat, yTip: CGFloat, yB: CGFloat, reach: CGFloat)] = isYige
+                ? [
+                    (headY - 3.5, headY + 3.6,  headY + 8.6,  11.8),
+                    (headY + 2.5, headY + 10.2, headY + 15.4, 15.2),
+                    (headY + 8.8, headY + 16.4, headY + 21.0, 14.0),
+                    (headY + 14.8, headY + 21.6, headY + 24.8, 11.2)
+                ]
+                : [
+                    (headY - 2.0, headY + 5.2,  headY + 11.2, 6.2),
+                    (headY + 4.8, headY + 12.6, headY + 18.4, 7.6),
+                    (headY + 11.6, headY + 19.0, headY + 23.2, 5.8)
+                ]
+            let scruffFlankFracs: [CGFloat] = isYige ? [0.18, 0.42, 0.66, 0.86] : [0.24, 0.54, 0.80]
             for sign: CGFloat in [-1, 1] {
-                if isTagore {
-                    // Subtle smoky-taupe under-locks tucked behind Tagore's frosted cream cheek ruffs for unmistakable longhair volume
-                    for tc in scruffCheekTufts {
-                        let under = CGMutablePath()
-                        let u0 = CGPoint(x: sign * (headW - 3.5), y: tc.yT + 1.2)
-                        let uTip = CGPoint(x: sign * (headW + tc.reach + 1.4), y: tc.yTip + 2.2)
-                        let u2 = CGPoint(x: sign * (headW - 3.0), y: tc.yB + 1.6)
-                        under.move(to: u0)
-                        under.addQuadCurve(to: uTip, control: CGPoint(x: sign * (headW + tc.reach * 0.58), y: tc.yT + 2.4))
-                        under.addQuadCurve(to: u2, control: CGPoint(x: sign * (headW + tc.reach * 0.36), y: tc.yB + 2.0))
-                        under.closeSubpath()
-                        RGBA.hex(0x9C8978, 0.48).setFill(in: ctx)
-                        ctx.addPath(under); ctx.fillPath()
-                    }
-                }
                 for (idx, tc) in scruffCheekTufts.enumerated() {
                     let p0 = CGPoint(x: sign * (headW - 4.5), y: tc.yT)
                     let pTip = CGPoint(x: sign * (headW + tc.reach), y: tc.yTip)
@@ -3126,18 +3111,18 @@ enum CatRenderer {
                     lf.move(to: p0); lf.addQuadCurve(to: pTip, control: c0); lf.addQuadCurve(to: p2, control: c2); lf.closeSubpath()
                     let fillC: RGBA = isYige
                         ? (idx % 2 == 0 ? RGBA.hex(0xFFFFFF, 0.99) : RGBA.hex(0xF5F8FC, 0.99))
-                        : (idx % 2 == 0 ? RGBA.hex(0xEFEAE2, 0.98) : RGBA.hex(0xE6DFD5, 0.98))
+                        : (idx % 2 == 0 ? RGBA.hex(0xE8DFD3, 0.97) : RGBA.hex(0xDFD3C3, 0.97))
                     fillC.setFill(in: ctx); ctx.addPath(lf); ctx.fillPath()
                     let le = CGMutablePath()
                     le.move(to: p0); le.addQuadCurve(to: pTip, control: c0); le.addQuadCurve(to: p2, control: c2)
-                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0x8E7B6A, 0.52)).setStroke(in: ctx)
-                    ctx.setLineWidth(0.95); ctx.addPath(le); ctx.strokePath()
+                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0xA6927E, 0.30)).setStroke(in: ctx)
+                    ctx.setLineWidth(0.90); ctx.addPath(le); ctx.strokePath()
                 }
-                // Flank fur locks along dangling noodle torso (4 lush locks per side!)
+                // Flank fur locks along dangling noodle torso (soft low-relief plush waves on Tagore!)
                 for (fIdx, frac) in scruffFlankFracs.enumerated() {
                     let fy = neckY + bodyLen * frac
                     let localW = waistW + (bellyW - waistW) * min(1.0, frac * 1.15)
-                    let reach: CGFloat = isTagore ? 10.2 : 8.6
+                    let reach: CGFloat = isTagore ? 4.0 : 8.6
                     let p0 = CGPoint(x: sign * (localW - 4.2), y: fy - 5.6)
                     let pTip = CGPoint(x: sign * (localW + reach), y: fy + 7.8)
                     let p2 = CGPoint(x: sign * (localW - 3.6), y: fy + 10.4)
@@ -3145,12 +3130,12 @@ enum CatRenderer {
                     let c2 = CGPoint(x: sign * (localW + reach * 0.36), y: fy + 9.6)
                     let ff = CGMutablePath()
                     ff.move(to: p0); ff.addQuadCurve(to: pTip, control: c0); ff.addQuadCurve(to: p2, control: c2); ff.closeSubpath()
-                    let fillC: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.98) : (fIdx == 0 ? RGBA.hex(0x887362, 0.98) : (fIdx == 1 ? RGBA.hex(0x6A5240, 0.98) : RGBA.hex(0x4E3A2C, 0.98)))
+                    let fillC: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.98) : (fIdx == 0 ? RGBA.hex(0xAF967F, 0.96) : (fIdx == 1 ? RGBA.hex(0x7A604D, 0.96) : RGBA.hex(0x553E30, 0.96)))
                     fillC.setFill(in: ctx); ctx.addPath(ff); ctx.fillPath()
                     let fe = CGMutablePath()
                     fe.move(to: p0); fe.addQuadCurve(to: pTip, control: c0); fe.addQuadCurve(to: p2, control: c2)
-                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0xB8A99A, 0.56)).setStroke(in: ctx)
-                    ctx.setLineWidth(0.95); ctx.addPath(fe); ctx.strokePath()
+                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0x9A8470, 0.32)).setStroke(in: ctx)
+                    ctx.setLineWidth(0.88); ctx.addPath(fe); ctx.strokePath()
                 }
             }
             ctx.restoreGState()
@@ -4918,8 +4903,8 @@ enum CatRenderer {
         }
         ctx.restoreGState()
 
-        // Delicate feathered outer rim (cool pearl-silver on Yige, airy smoky-walnut on Tagore!)
-        let rimColor: RGBA = isYige ? RGBA.hex(0xB8C2D0, 0.48) : RGBA.hex(0x6B5546, 0.58)
+        // Delicate feathered outer rim (cool pearl-silver on Yige, airy backlit smoky-oatmeal on Tagore!)
+        let rimColor: RGBA = isYige ? RGBA.hex(0xB8C2D0, 0.48) : RGBA.hex(0x8A7360, 0.58)
         rimColor.setStroke(in: ctx)
         ctx.setLineWidth(isYige ? 1.05 : 1.15)
         ctx.setLineJoin(.round)
@@ -5404,11 +5389,81 @@ enum CatRenderer {
                     }
                     ctx.restoreGState()
 
-                    // Compact, natural creamy-white lower chin tuft (strictly BELOW mouth at y = 15.8, NEVER clipping cheeks/whisker pads!)
-                    let chinPt = projectHead3D(x: 0, y: 21.0, z: 26.0, yawRad: yawRad, pitchRad: pitchRad).pt
-                    let chinRx: CGFloat = 11.8 * maskScaleX
-                    let chinRy: CGFloat = 4.9 * maskScaleY
-                    RGBA.hex(0xFAF9F6, 0.96).setFill(in: ctx)
+                    // Continuous Seal Mitted Chin-to-Chest Milky-Ivory Cloud Plume (strictly below mouth y = 15.8; ZERO brown neck gap, ZERO flat paper-bib shelf!)
+                    let chinPt = projectHead3D(x: 0, y: 19.6, z: 26.2, yawRad: yawRad, pitchRad: pitchRad).pt
+                    let chinRx: CGFloat = 11.4 * maskScaleX
+                    let chinRy: CGFloat = 4.8 * maskScaleY
+                    let plumeVis = max(0.0, 1.0 - max(0.0, (lieS - 0.35) / 0.40))
+                    if plumeVis > 0.02 {
+                        // Transform body-anchored cloud chest points into current head-local space so chin -> throat -> chest is 100% continuous!
+                        func toHeadLocal(_ worldPt: CGPoint) -> CGPoint {
+                            let dx = worldPt.x - headCenter.x
+                            let dy = worldPt.y - headCenter.y
+                            return CGPoint(x: dx * cH + dy * sH, y: -dx * sH + dy * cH)
+                        }
+                        let cTopL = CGPoint(x: chinPt.x - chinRx * 0.94, y: chinPt.y - 1.4)
+                        let cTopR = CGPoint(x: chinPt.x + chinRx * 0.94, y: chinPt.y - 1.4)
+                        let cTopCtrl = CGPoint(x: chinPt.x, y: chinPt.y - chinRy * 0.96)
+                        let rFlankRaw = toHeadLocal(B(26.5, -36.0))
+                        let lFlankRaw = toHeadLocal(B(-26.5, -36.0))
+                        let rLobeRaw  = toHeadLocal(B(15.5, -21.5))
+                        let midLobeRaw = toHeadLocal(B(0.0, -15.5))
+                        let lLobeRaw  = toHeadLocal(B(-15.5, -21.5))
+                        // Clamp chest lobe Y strictly below chinPt so extreme downward pitch never folds upward into cheeks!
+                        let rFlank = CGPoint(x: rFlankRaw.x, y: max(rFlankRaw.y, chinPt.y + 12.0))
+                        let lFlank = CGPoint(x: lFlankRaw.x, y: max(lFlankRaw.y, chinPt.y + 12.0))
+                        let rLobe  = CGPoint(x: rLobeRaw.x,  y: max(rLobeRaw.y,  chinPt.y + 22.0))
+                        let midLobe = CGPoint(x: midLobeRaw.x, y: max(midLobeRaw.y, chinPt.y + 26.5))
+                        let lLobe  = CGPoint(x: lLobeRaw.x,  y: max(lLobeRaw.y,  chinPt.y + 22.0))
+
+                        let plume = CGMutablePath()
+                        plume.move(to: cTopL)
+                        plume.addQuadCurve(to: cTopR, control: cTopCtrl)
+                        plume.addCurve(
+                            to: rFlank,
+                            control1: CGPoint(x: cTopR.x + 5.5, y: cTopR.y + 5.5),
+                            control2: CGPoint(x: rFlank.x + 1.5, y: (cTopR.y + rFlank.y) * 0.55)
+                        )
+                        plume.addQuadCurve(to: rLobe, control: CGPoint(x: rFlank.x - 1.2, y: rLobe.y - 1.0))
+                        plume.addQuadCurve(to: midLobe, control: CGPoint(x: rLobe.x * 0.52, y: midLobe.y + 0.5))
+                        plume.addQuadCurve(to: lLobe, control: CGPoint(x: lLobe.x * 0.52, y: midLobe.y + 0.5))
+                        plume.addQuadCurve(to: lFlank, control: CGPoint(x: lFlank.x + 1.2, y: lLobe.y - 1.0))
+                        plume.addCurve(
+                            to: cTopL,
+                            control1: CGPoint(x: lFlank.x - 1.5, y: (cTopL.y + lFlank.y) * 0.55),
+                            control2: CGPoint(x: cTopL.x - 5.5, y: cTopL.y + 5.5)
+                        )
+                        plume.closeSubpath()
+
+                        RGBA.hex(0xF6F1E8, 0.98 * plumeVis).setFill(in: ctx)
+                        ctx.addPath(plume)
+                        ctx.fillPath()
+
+                        // Soft bottom cloud-scallop whisper & 3 vertical silky fur lines (zero harsh top bar!)
+                        RGBA.hex(0xCBBBA8, 0.36 * plumeVis).setStroke(in: ctx)
+                        ctx.setLineWidth(1.0)
+                        ctx.setLineCap(.round)
+                        ctx.move(to: rFlank)
+                        ctx.addQuadCurve(to: rLobe, control: CGPoint(x: rFlank.x - 1.2, y: rLobe.y - 1.0))
+                        ctx.addQuadCurve(to: midLobe, control: CGPoint(x: rLobe.x * 0.52, y: midLobe.y + 0.5))
+                        ctx.addQuadCurve(to: lLobe, control: CGPoint(x: lLobe.x * 0.52, y: midLobe.y + 0.5))
+                        ctx.addQuadCurve(to: lFlank, control: CGPoint(x: lFlank.x + 1.2, y: lLobe.y - 1.0))
+                        ctx.strokePath()
+
+                        RGBA.hex(0xDDD3C5, 0.40 * plumeVis).setStroke(in: ctx)
+                        ctx.setLineWidth(0.95)
+                        for (wf, bend): (CGFloat, CGFloat) in [(-0.42, -1.6), (0.0, 0.0), (0.42, 1.6)] {
+                            let syW = chinPt.y + 10.5
+                            let eyW = midLobe.y - 4.0 - abs(wf) * 4.0
+                            let sxW = chinPt.x + wf * 24.0
+                            let exW = midLobe.x + wf * 34.0
+                            ctx.move(to: CGPoint(x: sxW, y: syW))
+                            ctx.addQuadCurve(to: CGPoint(x: exW, y: eyW), control: CGPoint(x: (sxW + exW) * 0.5 + bend, y: (syW + eyW) * 0.5))
+                        }
+                        ctx.strokePath()
+                    }
+                    // Always preserve compact warm-ivory chin cushion (even during curled deep sleep)
+                    RGBA.hex(0xF6F1E8, 0.97).setFill(in: ctx)
                     ctx.fillEllipse(in: CGRect(x: chinPt.x - chinRx, y: chinPt.y - chinRy, width: chinRx * 2.0, height: chinRy * 2.0))
 
                     ctx.restoreGState()
@@ -5553,21 +5608,25 @@ enum CatRenderer {
                 }
             }
 
-            // 2. 5 low rounded crown micro-curl scallops (height = 2.3pt, halfW = 3.5pt) along crownBaseY (hide center 3 when wearing a hat!)
+            // 2. 5 low rounded crown micro-curl scallops (height = 2.3pt, halfW = 3.5pt) synced in 3D yaw with crown patches (hide center 3 when wearing a hat!)
             let hasHat = (physics.assignedHat != .none)
-            let crownCurls: [(x: CGFloat, rgb: Int, rimRGB: Int, isCenter3: Bool)] = [
-                (-15.0, 0x4E3624, 0x3B2618, false),
-                ( -9.0, 0x4E3624, 0x3B2618, true),
+            let yawRadC = yaw * 0.50
+            let cyC = cos(yawRadC), syC = sin(yawRadC)
+            let crownCurls: [(lx: CGFloat, rgb: Int, rimRGB: Int, isCenter3: Bool)] = [
+                (-16.5, 0x4E3624, 0x3B2618, false),
+                ( -9.5, 0x4E3624, 0x3B2618, true),
                 ( -0.3, 0xF8F5EF, 0x9E9288, true),
-                (  8.0, 0x4E3624, 0x3B2618, true),
-                ( 15.0, 0x4E3624, 0x3B2618, false)
+                (  9.5, 0x4E3624, 0x3B2618, true),
+                ( 17.5, 0x4E3624, 0x3B2618, false)
             ]
             for cc in crownCurls {
                 if hasHat && cc.isCenter3 { continue }
-                let cx = cc.x + cheekShift * 0.25
-                let baseY = crownBaseY + crownDrop + (abs(cc.x) * abs(cc.x)) * 0.010 + 0.9
-                let halfW: CGFloat = 3.5
-                let height: CGFloat = 2.3
+                let cx = cc.lx * cyC + 27.5 * syC
+                let edgeFade = max(0.0, min(1.0, (21.0 - abs(cx)) / 4.0))
+                if edgeFade <= 0.05 { continue }
+                let baseY = crownBaseY + crownDrop + (abs(cx) * abs(cx)) * 0.010 + 0.9
+                let halfW: CGFloat = 3.5 * (0.75 + 0.25 * edgeFade)
+                let height: CGFloat = 2.3 * edgeFade
                 let pL = H(cx - halfW, baseY + 0.6)
                 let pR = H(cx + halfW, baseY + 0.6)
                 let cL = H(cx - halfW * 0.58, baseY - height * 1.25)
@@ -5613,69 +5672,33 @@ enum CatRenderer {
             ctx.setLineCap(.round)
             ctx.setLineJoin(.round)
 
-            // Part 1 — Fluffy Crown Fur Wisps (6 airy curved feathered wisps along crownBaseY; outer side wisps peek under hats)
+            // Part 1 — Silky Center-Parted Crown Loft + Backlit Downy Halo (zero vertical spiky triangles!)
             let hasHat = (physics.assignedHat != .none)
-            let crownWisps: [(x: CGFloat, h: CGFloat, lean: CGFloat, w: CGFloat, centerTint: Bool)] = [
-                (-19.0, 6.2, -5.8, 4.0, false),
-                (-11.0, 7.6, -3.6, 4.4, false),
-                ( -4.0, 8.4, -1.5, 4.6, true),
-                (  3.0, 8.2,  1.6, 4.5, false),
-                ( 11.0, 7.4,  3.8, 4.4, false),
-                ( 19.0, 6.0,  5.6, 4.0, false)
-            ]
-            for cw in crownWisps {
-                if hasHat && abs(cw.x) < 8.0 { continue }
-                let scale: CGFloat = hasHat ? 0.78 : 1.0
-                let baseX = cw.x + cheekShift * 0.25
-                let baseY = crownBaseY + crownDrop + (abs(cw.x) * abs(cw.x)) * 0.0085 + 2.2
-                let pL = H(baseX - cw.w * scale, baseY + 1.2)
-                let pR = H(baseX + cw.w * scale, baseY + 1.2)
-                let pTip = H(baseX + cw.lean * scale, baseY - cw.h * scale)
-                let cL = H(baseX - cw.w * 0.45 * scale + cw.lean * 0.25 * scale, baseY - cw.h * 0.48 * scale)
-                let cR = H(baseX + cw.w * 0.45 * scale + cw.lean * 0.45 * scale, baseY - cw.h * 0.42 * scale)
+            drawLonghairCrownLoft(
+                in: ctx,
+                isYige: isYige,
+                hasHat: hasHat,
+                crownY: crownBaseY + crownDrop,
+                shiftX: cheekShift * 0.25,
+                curveCoeff: 0.0085,
+                mapPoint: { H($0, $1) }
+            )
 
-                let wispFill = CGMutablePath()
-                wispFill.move(to: pL)
-                wispFill.addQuadCurve(to: pTip, control: cL)
-                wispFill.addQuadCurve(to: pR, control: cR)
-                wispFill.closeSubpath()
-
-                let fillCol: RGBA
-                let edgeCol: RGBA
-                if isYige {
-                    fillCol = RGBA.hex(0xFFFFFF, 0.98)
-                    edgeCol = RGBA.hex(0xB8C2D0, 0.45)
-                } else if cw.centerTint {
-                    fillCol = RGBA.hex(0x8C7868, 0.92)
-                    edgeCol = RGBA.hex(0x4A392E, 0.44)
-                } else {
-                    fillCol = RGBA.hex(0xEDE7DF, 0.98)
-                    edgeCol = RGBA.hex(0x9C8978, 0.45)
-                }
-                fillCol.setFill(in: ctx)
-                ctx.addPath(wispFill)
-                ctx.fillPath()
-
-                // Stroke ONLY outer feathered sides (root stays open so wisp melts into skull!)
-                let wispEdge = CGMutablePath()
-                wispEdge.move(to: pL)
-                wispEdge.addQuadCurve(to: pTip, control: cL)
-                wispEdge.addQuadCurve(to: pR, control: cR)
-                edgeCol.setStroke(in: ctx)
-                ctx.setLineWidth(0.90)
-                ctx.addPath(wispEdge)
-                ctx.strokePath()
-            }
-
-            // Part 3a — Outer Shoulder & Hip Flank Fur Locks (4 downward-sweeping locks per side, fading gently on deep sleep)
+            // Part 3a — Outer Shoulder & Hip Flank Fur Locks (soft plush waves on Yige & low-relief waves on Tagore!)
             let flankAlpha = max(0.0, 1.0 - max(0.0, (lieS - 0.55) / 0.35))
             if flankAlpha > 0.02 {
-                let flankLocks: [(y: CGFloat, halfW: CGFloat, reach: CGFloat, drop: CGFloat, tagoreRGB: Int)] = [
-                    (-46.0, hipHalfW - 2.2, 8.2, 8.0, 0x8F7B6A),
-                    (-30.0, hipHalfW - 0.4, 9.4, 8.8, 0x6A5240),
-                    (-14.0, hipHalfW,       9.0, 8.6, 0x543E30),
-                    (  2.0, botOuterW - 2.4, 7.2, 7.4, 0x433024)
-                ]
+                let flankLocks: [(y: CGFloat, halfW: CGFloat, reach: CGFloat, drop: CGFloat, tagoreRGB: Int)] = isYige
+                    ? [
+                        (-46.0, hipHalfW - 2.2, 5.8, 8.2, 0xFFFFFF),
+                        (-30.0, hipHalfW - 0.4, 6.8, 8.8, 0xF5F8FC),
+                        (-14.0, hipHalfW,       6.4, 8.6, 0xFFFFFF),
+                        (  2.0, botOuterW - 2.4, 5.2, 7.6, 0xF5F8FC)
+                    ]
+                    : [
+                        (-38.0, hipHalfW - 1.4, 3.2, 9.5, 0xAF967F),
+                        (-21.0, hipHalfW - 0.4, 3.8, 9.8, 0x7A604D),
+                        ( -5.0, botOuterW - 1.2, 3.0, 8.8, 0x553E30)
+                    ]
                 for sign: CGFloat in [-1, 1] {
                     for (idx, fl) in flankLocks.enumerated() {
                         let pTop = B(sign * (fl.halfW - 4.5), fl.y - 5.2)
@@ -5693,7 +5716,7 @@ enum CatRenderer {
                         if isYige {
                             (idx % 2 == 0 ? RGBA.hex(0xFFFFFF, 0.98 * flankAlpha) : RGBA.hex(0xF5F8FC, 0.98 * flankAlpha)).setFill(in: ctx)
                         } else {
-                            RGBA.hex(fl.tagoreRGB, 0.98 * flankAlpha).setFill(in: ctx)
+                            RGBA.hex(fl.tagoreRGB, 0.96 * flankAlpha).setFill(in: ctx)
                         }
                         ctx.addPath(lockFill)
                         ctx.fillPath()
@@ -5702,41 +5725,30 @@ enum CatRenderer {
                         lockEdge.move(to: pTop)
                         lockEdge.addQuadCurve(to: pTip, control: cTop)
                         lockEdge.addQuadCurve(to: pBot, control: cBot)
-                        (isYige ? RGBA.hex(0xB4BECC, 0.44 * flankAlpha) : RGBA.hex(0x9C8978, 0.42 * flankAlpha)).setStroke(in: ctx)
-                        ctx.setLineWidth(0.95)
+                        (isYige ? RGBA.hex(0xB4BECC, 0.28 * flankAlpha) : RGBA.hex(0x9A8470, 0.32 * flankAlpha)).setStroke(in: ctx)
+                        ctx.setLineWidth(0.85)
                         ctx.addPath(lockEdge)
                         ctx.strokePath()
                     }
                 }
             }
 
-            // Part 3b — Lush 4-Lock Sweeping Cheek Ruffs ("Mutton-Chops", sweeping 10.5-14.5pt past cheekHalfW!)
-            let cheekLocks: [(yTop: CGFloat, yTip: CGFloat, yBot: CGFloat, reach: CGFloat)] = [
-                (-2.0,  5.2, 10.6, 10.8),
-                ( 3.8, 12.2, 17.8, 14.5),
-                (10.2, 19.0, 24.0, 13.0),
-                (16.6, 25.4, 28.4, 10.6)
-            ]
+            // Part 3b — Sweeping Cheek Ruffs (soft plush Persian puffs on Yige; rounded Ragdoll cheek sweeps on Tagore!)
+            let cheekLocks: [(yTop: CGFloat, yTip: CGFloat, yBot: CGFloat, reach: CGFloat)] = isYige
+                ? [
+                    (-2.0,  5.2, 10.6,  8.6),
+                    ( 3.8, 12.2, 17.8, 11.2),
+                    (10.2, 19.0, 24.0,  9.8),
+                    (16.6, 25.4, 28.4,  7.8)
+                ]
+                : [
+                    (-1.0,  5.8, 11.8, 6.2),
+                    ( 5.5, 13.0, 19.0, 7.8),
+                    (12.5, 19.5, 24.0, 5.8)
+                ]
             for sign: CGFloat in [-1, 1] {
                 let edgeX = sign * cheekHalfW + cheekShift * 0.4
                 let puffBoost = cheekPuffExpand * 0.45
-
-                // Tagore: subtle warm smoky-taupe under-locks tucked behind airy frosted cream outer cheek ruffs
-                if isTagore {
-                    for cl in cheekLocks {
-                        let under = CGMutablePath()
-                        let uTop = H(edgeX - sign * 3.5, cl.yTop + 1.4)
-                        let uTip = H(edgeX + sign * (cl.reach + puffBoost + 1.2), cl.yTip + 2.4)
-                        let uBot = H(edgeX - sign * 3.0, cl.yBot + 1.8)
-                        under.move(to: uTop)
-                        under.addQuadCurve(to: uTip, control: H(edgeX + sign * (cl.reach * 0.58), cl.yTop + 2.5))
-                        under.addQuadCurve(to: uBot, control: H(edgeX + sign * (cl.reach * 0.36), cl.yBot + 2.4))
-                        under.closeSubpath()
-                        RGBA.hex(0x9C8978, 0.42).setFill(in: ctx)
-                        ctx.addPath(under)
-                        ctx.fillPath()
-                    }
-                }
 
                 for (idx, cl) in cheekLocks.enumerated() {
                     let outReach = cl.reach + puffBoost
@@ -5755,7 +5767,7 @@ enum CatRenderer {
                     if isYige {
                         (idx % 2 == 0 ? RGBA.hex(0xFFFFFF, 0.99) : RGBA.hex(0xF5F8FC, 0.99)).setFill(in: ctx)
                     } else {
-                        (idx % 2 == 0 ? RGBA.hex(0xECE6DE, 0.98) : RGBA.hex(0xE4DDD3, 0.98)).setFill(in: ctx)
+                        (idx % 2 == 0 ? RGBA.hex(0xE8DFD3, 0.97) : RGBA.hex(0xDFD3C3, 0.97)).setFill(in: ctx)
                     }
                     ctx.addPath(lockFill)
                     ctx.fillPath()
@@ -5764,8 +5776,8 @@ enum CatRenderer {
                     lockEdge.move(to: pTop)
                     lockEdge.addQuadCurve(to: pTip, control: cTop)
                     lockEdge.addQuadCurve(to: pBot, control: cBot)
-                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0x9C8978, 0.48)).setStroke(in: ctx)
-                    ctx.setLineWidth(0.95)
+                    (isYige ? RGBA.hex(0xB4BECC, 0.28) : RGBA.hex(0xA6927E, 0.30)).setStroke(in: ctx)
+                    ctx.setLineWidth(0.85)
                     ctx.addPath(lockEdge)
                     ctx.strokePath()
                 }
@@ -5773,24 +5785,26 @@ enum CatRenderer {
 
             ctx.restoreGState()
 
-            // Part 4 — Multi-Tiered Voluminous Lion's Mane / Chest Frill (100% Zero-Clipping!)
-            drawLonghairChestMane(
-                in: ctx,
-                seatX: seatX,
-                seatY: seatY,
-                headCenter: headCenter,
-                physics: physics,
-                coat: coat,
-                upperFringeOnly: false
-            )
+            // Part 4 — Multi-Tiered Voluminous Lion's Mane / Chest Frill (Chinchilla Yige only; Tagore uses continuous Chin-to-Chest Cloud Plume!)
+            if isYige {
+                drawLonghairChestMane(
+                    in: ctx,
+                    seatX: seatX,
+                    seatY: seatY,
+                    headCenter: headCenter,
+                    physics: physics,
+                    coat: coat,
+                    upperFringeOnly: false
+                )
+            }
         }
 
-        // Tucked hind paws peeking softly along bottom edge
+        // Tucked hind paws / haunches peeking softly along bottom edge (Tagore uses walnut-seal haunches so only his 2 front white mittens read prominently!)
         ctx.saveGState()
         ctx.translateBy(x: seatX, y: seatY)
         ctx.rotate(by: bTilt)
         ctx.scaleBy(x: sx, y: sy)
-        ((isSlim || isNaonao) ? limbRGBA(coat) : pawRGBA(coat)).setFill(in: ctx)
+        (isTagore ? RGBA.hex(0x4E382A) : ((isSlim || isNaonao) ? limbRGBA(coat) : pawRGBA(coat))).setFill(in: ctx)
 
         let leftHindX: CGFloat = isDevon ? -30.5 : (isDatou ? -44.0 : (isChubby ? -41.0 : (isExotic ? -41.0 : (isYige ? -39.5 : (isTagore ? -38.5 : (isDobby ? -36.0 : (isGougou ? -35.5 : (isSlim ? -31.5 : (isNaonao ? -35.0 : (isSiamese ? -31.0 : -35.0))))))))))
         let hindW: CGFloat = isDevon ? 13.6 : (isExotic ? 20.0 : (isDatou ? 19.6 : (isYige ? 18.8 : (isChubby ? 18.5 : (isTagore ? 17.6 : (isDobby ? 16.2 : (isGougou ? 15.8 : (isNaonao ? 13.4 : (isSlim ? 14.0 : (isSiamese ? 15.5 : 17.0))))))))))
@@ -5855,6 +5869,111 @@ enum CatRenderer {
             ctx.strokePath()
             if physics.hindFootActive.value < 0.35 {
                 ctx.addArc(center: CGPoint(x: rightHindX + hindW * 0.5, y: rightHindY + rightHindH * 0.5), radius: 7.5, startAngle: 0.25, endAngle: .pi - 0.25, clockwise: false)
+                ctx.strokePath()
+            }
+        }
+        ctx.restoreGState()
+    }
+
+    /// Part 1 of Longhair Fur Architecture (Redesigned): Silky center-parted rounded crown loft + soft backlit downy halo
+    /// + 2 tangential guard-hair wisps hugging the skull dome (authentic Chinchilla Persian & Ragdoll plushness — ZERO vertical spikes!).
+    private static func drawLonghairCrownLoft(
+        in ctx: CGContext,
+        isYige: Bool,
+        hasHat: Bool,
+        crownY: CGFloat,
+        shiftX: CGFloat,
+        curveCoeff: CGFloat,
+        mapPoint: (CGFloat, CGFloat) -> CGPoint
+    ) {
+        func domeY(_ lx: CGFloat) -> CGFloat {
+            crownY + (lx * lx) * curveCoeff
+        }
+        func P(_ lx: CGFloat, _ ly: CGFloat) -> CGPoint {
+            mapPoint(lx + shiftX, ly)
+        }
+
+        let fillCol: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.96) : RGBA.hex(0xEDE5DA, 0.95)
+        let flowCol: RGBA = isYige ? RGBA.hex(0xB8C2D0, 0.24) : RGBA.hex(0xA6927E, 0.22)
+        let haloCol: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.28) : RGBA.hex(0xEAE0D3, 0.26)
+        let strandCol: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.36) : RGBA.hex(0xEAE1D5, 0.34)
+        let innerRise: CGFloat = isYige ? 2.0 : 1.6
+        let outerRise: CGFloat = (isYige ? 1.4 : 1.2) * (hasHat ? 0.75 : 1.0)
+
+        ctx.saveGState()
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+
+        // Layer A: Soft backlit downy fur halo hugging the rounded crown dome (eliminates razor vector edge on dark wallpapers)
+        if !hasHat {
+            let halo = CGMutablePath()
+            let steps = 16
+            for i in 0...steps {
+                let lx = -21.0 + 42.0 * (CGFloat(i) / CGFloat(steps))
+                let pt = P(lx, domeY(lx) - 0.6)
+                if i == 0 { halo.move(to: pt) } else { halo.addLine(to: pt) }
+            }
+            haloCol.setStroke(in: ctx)
+            ctx.setLineWidth(2.6)
+            ctx.addPath(halo)
+            ctx.strokePath()
+        }
+
+        // Layer B: Low-profile center-parted overlapping fur cushions sweeping tangentially toward both ear roots
+        for sign: CGFloat in [-1.0, 1.0] {
+            // Outer temple bridge (remains softly visible beside small hats)
+            let oStart = P(sign * 10.5, domeY(10.5) + 1.0)
+            let oEnd   = P(sign * 22.5, domeY(22.5) + 1.2)
+            let oC1    = P(sign * 14.2, domeY(14.2) - outerRise)
+            let oC2    = P(sign * 19.2, domeY(19.2) - outerRise * 0.75)
+
+            let outerPillow = CGMutablePath()
+            outerPillow.move(to: oStart)
+            outerPillow.addCurve(to: oEnd, control1: oC1, control2: oC2)
+            outerPillow.addLine(to: P(sign * 21.5, domeY(21.5) + 3.0))
+            outerPillow.addLine(to: P(sign * 11.0, domeY(11.0) + 2.8))
+            outerPillow.closeSubpath()
+            fillCol.setFill(in: ctx)
+            ctx.addPath(outerPillow)
+            ctx.fillPath()
+
+            flowCol.setStroke(in: ctx)
+            ctx.setLineWidth(0.80)
+            ctx.move(to: oStart)
+            ctx.addCurve(to: oEnd, control1: oC1, control2: oC2)
+            ctx.strokePath()
+
+            if !hasHat {
+                // Inner center-parted silky loft pillow
+                let iStart = P(sign * 1.0, domeY(1.0) + 0.6)
+                let iEnd   = P(sign * 15.5, domeY(15.5) + 1.2)
+                let iC1    = P(sign * 5.2, domeY(5.2) - innerRise * 1.15)
+                let iC2    = P(sign * 11.2, domeY(11.2) - innerRise * 0.90)
+
+                let innerPillow = CGMutablePath()
+                innerPillow.move(to: iStart)
+                innerPillow.addCurve(to: iEnd, control1: iC1, control2: iC2)
+                innerPillow.addLine(to: P(sign * 14.5, domeY(14.5) + 3.0))
+                innerPillow.addLine(to: P(sign * 1.2, domeY(1.2) + 2.6))
+                innerPillow.closeSubpath()
+                fillCol.setFill(in: ctx)
+                ctx.addPath(innerPillow)
+                ctx.fillPath()
+
+                flowCol.setStroke(in: ctx)
+                ctx.setLineWidth(0.80)
+                ctx.move(to: iStart)
+                ctx.addCurve(to: iEnd, control1: iC1, control2: iC2)
+                ctx.strokePath()
+
+                // Layer C: 1 whisper-fine tangential guard-hair strand skimming parallel to the crown dome per side
+                strandCol.setStroke(in: ctx)
+                ctx.setLineWidth(0.75)
+                ctx.move(to: P(sign * 5.0, domeY(5.0) - 0.3))
+                ctx.addQuadCurve(
+                    to: P(sign * 17.5, domeY(17.5) + 0.6),
+                    control: P(sign * 12.2, domeY(12.2) - (innerRise + 0.9))
+                )
                 ctx.strokePath()
             }
         }
@@ -7272,9 +7391,17 @@ enum CatRenderer {
             ctx.addPath(ear)
             ctx.strokePath()
         } else if isTagore {
-            // Deep velvet dark-seal ear outline (#16110F) popping off oat-cream crown rim
-            RGBA.hex(0x16110F, 0.82).setStroke(in: ctx)
-            ctx.setLineWidth(1.15)
+            // Warm cocoa-oatmeal ear-base blend + natural backlit frosted-oatmeal fur contour (#B8A38F, 0.58)
+            // Keeps Tagore's seal-umber ears unmistakably legible on pitch-black (#000000) AND natural on white (#FFFFFF) desktops!
+            ctx.saveGState()
+            ctx.addPath(ear)
+            ctx.clip()
+            let earBaseMid = CGPoint(x: (innerBase3D.x + outerBase3D.x) * 0.5, y: (innerBase3D.y + outerBase3D.y) * 0.5 + 1.5)
+            RGBA.hex(0x7D6350, 0.46).setFill(in: ctx)
+            ctx.fillEllipse(in: CGRect(x: earBaseMid.x - 14.0, y: earBaseMid.y - 9.0, width: 28.0, height: 18.0))
+            ctx.restoreGState()
+            RGBA.hex(0xB8A38F, 0.58).setStroke(in: ctx)
+            ctx.setLineWidth(1.25)
             ctx.addPath(ear)
             ctx.strokePath()
         } else if isGougou {
@@ -7361,8 +7488,8 @@ enum CatRenderer {
             case .silverShaded:   innerCol = RGBA(0.92, 0.84, 0.85, 0.78)
             case .chinchillaYige: innerCol = RGBA.hex(0xF2DCE0, 0.78)
             case .munchkinDobby:  innerCol = RGBA.hex(0xE6CFC6, 0.80)
-            case .goldenDatou:    innerCol = RGBA.hex(0xEED4C6, 0.82)
-            case .ragdollTagore:  innerCol = RGBA.hex(0x3A2A22, 0.90)
+            case .goldenDatou:    innerCol = RGBA.hex(0xF6F3EC, 0.95)
+            case .ragdollTagore:  innerCol = RGBA.hex(0x9A786F, 0.86)
             case .blueWhiteGougou: innerCol = RGBA.hex(0xCFAEB5, 0.80)
             default:              innerCol = RGBA(0.68, 0.58, 0.50, 0.62)
             }
@@ -7370,26 +7497,26 @@ enum CatRenderer {
             ctx.addPath(inner)
             ctx.fillPath()
             if isYige || isTagore {
-                // Part 2 — Inner-ear plush white fluff fill (80%+ on Yige) + UNCLIPPED outward-flying longhair ear streamers!
+                // Part 2 — Airy translucent inner-ear feather cushion + softly draped 2-lobe ear-opening tuft (ZERO stiff outward needles!)
                 ctx.saveGState()
                 ctx.addPath(inner)
                 ctx.clip()
                 let fluff = CGMutablePath()
                 let fMid = CGPoint(x: (inI.x + outI.x) * 0.50, y: (inI.y + outI.y) * 0.48)
-                let highBlend: CGFloat = isYige ? 0.84 : 0.62
+                let highBlend: CGFloat = isYige ? 0.66 : 0.58
                 let fHigh = CGPoint(x: inI.x * (1.0 - highBlend) + tipI.x * highBlend, y: inI.y * (1.0 - highBlend) + tipI.y * highBlend)
-                let fOuter = CGPoint(x: outI.x * 0.52 + tipI.x * 0.48, y: outI.y * 0.52 + tipI.y * 0.48)
+                let fOuter = CGPoint(x: outI.x * 0.62 + tipI.x * 0.38, y: outI.y * 0.62 + tipI.y * 0.38)
                 fluff.move(to: inI)
-                fluff.addQuadCurve(to: fHigh, control: CGPoint(x: fMid.x - sign * 2.2, y: fMid.y - 5.0))
-                fluff.addQuadCurve(to: fOuter, control: CGPoint(x: fMid.x + sign * 2.8, y: fMid.y - 3.2))
+                fluff.addQuadCurve(to: fHigh, control: CGPoint(x: fMid.x - sign * 2.0, y: fMid.y - 4.2))
+                fluff.addQuadCurve(to: fOuter, control: CGPoint(x: fMid.x + sign * 2.4, y: fMid.y - 2.6))
                 fluff.addLine(to: outI)
                 fluff.closeSubpath()
-                (isYige ? RGBA.hex(0xFFFFFF, 0.98) : RGBA.hex(0xF5F2EC, 0.92)).setFill(in: ctx)
+                (isYige ? RGBA.hex(0xFFFFFF, 0.80) : RGBA.hex(0xEFE7DC, 0.72)).setFill(in: ctx)
                 ctx.addPath(fluff)
                 ctx.fillPath()
                 ctx.restoreGState()
 
-                // 3 graceful, curved, tapered feathery white ear streamers sweeping 8-13pt PAST the outer ear contour!
+                // Softly draped 2-lobe ear-canal furnishing tuft extending ONLY 1.5–2.8pt past outer ear rim + 2 delicate silk strands
                 let outVecX = outerBase3D.x - innerBase3D.x
                 let outVecY = outerBase3D.y - innerBase3D.y
                 let outLen = max(0.001, hypot(outVecX, outVecY))
@@ -7398,71 +7525,119 @@ enum CatRenderer {
                 let px = -uy * sign
                 let py = ux * sign
 
-                let streamerFill: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.98) : RGBA.hex(0xF5F2EC, 0.96)
-                let streamerRim: RGBA = isYige ? RGBA.hex(0xB8C2D0, 0.42) : RGBA.hex(0x8C7868, 0.40)
+                let tuftFill: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.86) : RGBA.hex(0xEFE7DC, 0.78)
+                let tuftRim: RGBA = isYige ? RGBA.hex(0xB8C2D0, 0.20) : RGBA.hex(0x9A8573, 0.20)
+                let strandStroke: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.52) : RGBA.hex(0xF2EAE0, 0.46)
 
-                let streamerConfigs: [(vEdge: CGFloat, pastOut: CGFloat, droop: CGFloat, halfBase: CGFloat)] = isYige
-                    ? [(0.62,  9.2, 2.0, 1.75), (0.40, 13.0, 3.8, 1.95), (0.18, 10.6, 4.8, 1.70)]
-                    : [(0.60,  8.6, 1.8, 1.60), (0.38, 12.2, 3.5, 1.80), (0.16,  9.8, 4.4, 1.55)]
+                let tuftConfigs: [(vEdge: CGFloat, pastOut: CGFloat, droop: CGFloat, halfBase: CGFloat)] = isYige
+                    ? [(0.42, 2.8, 2.4, 2.1), (0.22, 2.0, 3.2, 1.8)]
+                    : [(0.42, 2.0, 2.2, 2.0), (0.22, 1.5, 3.0, 1.7)]
 
                 ctx.saveGState()
                 ctx.setLineCap(.round)
                 ctx.setLineJoin(.round)
-                for sc in streamerConfigs {
-                    // Origin inside ear hollow along inner edge
+                for tc in tuftConfigs {
                     let rootPt = CGPoint(
-                        x: inI.x * (1.0 - sc.vEdge * 0.72) + tipI.x * (sc.vEdge * 0.72) + ux * 1.4,
-                        y: inI.y * (1.0 - sc.vEdge * 0.72) + tipI.y * (sc.vEdge * 0.72) + uy * 1.4
+                        x: inI.x * (1.0 - tc.vEdge * 0.65) + tipI.x * (tc.vEdge * 0.65) + ux * 1.2,
+                        y: inI.y * (1.0 - tc.vEdge * 0.65) + tipI.y * (tc.vEdge * 0.65) + uy * 1.2
                     )
-                    // Matching point on outer ear contour (`outerBase3D` -> `tipRight`)
                     let outerEdgePt = CGPoint(
-                        x: outerBase3D.x * (1.0 - sc.vEdge) + tipRight.x * sc.vEdge,
-                        y: outerBase3D.y * (1.0 - sc.vEdge) + tipRight.y * sc.vEdge
+                        x: outerBase3D.x * (1.0 - tc.vEdge) + tipRight.x * tc.vEdge,
+                        y: outerBase3D.y * (1.0 - tc.vEdge) + tipRight.y * tc.vEdge
                     )
-                    // Tip sweeping horizontally & slightly downward 8-13pt PAST the outer ear contour!
                     let tipPt = CGPoint(
-                        x: outerEdgePt.x + ux * sc.pastOut + sign * 1.8,
-                        y: outerEdgePt.y + uy * sc.pastOut + sc.droop
+                        x: outerEdgePt.x + ux * tc.pastOut,
+                        y: outerEdgePt.y + uy * tc.pastOut + tc.droop
                     )
-                    let baseTop = CGPoint(x: rootPt.x + px * sc.halfBase, y: rootPt.y + py * sc.halfBase)
-                    let baseBot = CGPoint(x: rootPt.x - px * sc.halfBase, y: rootPt.y - py * sc.halfBase)
-                    let midX = (rootPt.x + tipPt.x) * 0.52
-                    let midY = (rootPt.y + tipPt.y) * 0.48 - 1.4
-                    let ctrlTop = CGPoint(x: midX + px * (sc.halfBase * 0.55), y: midY + py * (sc.halfBase * 0.55))
-                    let ctrlBot = CGPoint(x: midX - px * (sc.halfBase * 0.35), y: midY - py * (sc.halfBase * 0.35) + 0.9)
+                    let baseTop = CGPoint(x: rootPt.x + px * tc.halfBase, y: rootPt.y + py * tc.halfBase)
+                    let baseBot = CGPoint(x: rootPt.x - px * tc.halfBase, y: rootPt.y - py * tc.halfBase)
+                    let midX = (rootPt.x + tipPt.x) * 0.54
+                    let midY = (rootPt.y + tipPt.y) * 0.50 - 0.8
+                    let ctrlTop = CGPoint(x: midX + px * (tc.halfBase * 0.60), y: midY + py * (tc.halfBase * 0.60))
+                    let ctrlBot = CGPoint(x: midX - px * (tc.halfBase * 0.42), y: midY - py * (tc.halfBase * 0.42) + 1.1)
 
-                    let feather = CGMutablePath()
-                    feather.move(to: baseTop)
-                    feather.addQuadCurve(to: tipPt, control: ctrlTop)
-                    feather.addQuadCurve(to: baseBot, control: ctrlBot)
-                    feather.closeSubpath()
+                    let tuft = CGMutablePath()
+                    tuft.move(to: baseTop)
+                    tuft.addQuadCurve(to: tipPt, control: ctrlTop)
+                    tuft.addQuadCurve(to: baseBot, control: ctrlBot)
+                    tuft.closeSubpath()
 
-                    streamerFill.setFill(in: ctx)
-                    ctx.addPath(feather)
+                    tuftFill.setFill(in: ctx)
+                    ctx.addPath(tuft)
                     ctx.fillPath()
 
-                    let featherEdge = CGMutablePath()
-                    featherEdge.move(to: baseTop)
-                    featherEdge.addQuadCurve(to: tipPt, control: ctrlTop)
-                    featherEdge.addQuadCurve(to: baseBot, control: ctrlBot)
-                    streamerRim.setStroke(in: ctx)
-                    ctx.setLineWidth(0.78)
-                    ctx.addPath(featherEdge)
+                    tuftRim.setStroke(in: ctx)
+                    ctx.setLineWidth(0.72)
+                    ctx.move(to: baseTop)
+                    ctx.addQuadCurve(to: tipPt, control: ctrlTop)
+                    ctx.addQuadCurve(to: baseBot, control: ctrlBot)
+                    ctx.strokePath()
+
+                    // Delicate curved silk strand sweeping from medial ear hollow into the draped tip
+                    strandStroke.setStroke(in: ctx)
+                    ctx.setLineWidth(0.85)
+                    ctx.move(to: rootPt)
+                    ctx.addQuadCurve(to: tipPt, control: CGPoint(x: midX, y: midY - 0.5))
                     ctx.strokePath()
                 }
                 ctx.restoreGState()
-            } else if isWuhua || isExotic || isNaonao || isDobby || isDatou || isGougou {
+            } else if isDatou {
+                // Lush combed snow-white inner-ear fur cushion filling Datou's British Golden Shaded ear hollow!
+                ctx.saveGState()
+                ctx.addPath(inner)
+                ctx.clip()
+                let dMedHigh = CGPoint(x: inI.x * 0.16 + tipI.x * 0.84, y: inI.y * 0.16 + tipI.y * 0.84)
+                let dLatHigh = CGPoint(x: outI.x * 0.22 + tipI.x * 0.78, y: outI.y * 0.22 + tipI.y * 0.78)
+                let dCrestMid = CGPoint(x: (dMedHigh.x + dLatHigh.x) * 0.5, y: (dMedHigh.y + dLatHigh.y) * 0.5 - 1.2)
+                let datouFluff = CGMutablePath()
+                datouFluff.move(to: inI)
+                datouFluff.addLine(to: dMedHigh)
+                datouFluff.addQuadCurve(to: dLatHigh, control: dCrestMid)
+                datouFluff.addLine(to: outI)
+                datouFluff.closeSubpath()
+                RGBA.hex(0xFFFFFF, 0.95).setFill(in: ctx)
+                ctx.addPath(datouFluff)
+                ctx.fillPath()
+
+                // 2 subtle warm-ivory fur-comb depth curves so the white inner-ear fur reads soft & dimensional
+                RGBA.hex(0xDDD6CA, 0.42).setStroke(in: ctx)
+                ctx.setLineWidth(0.90)
+                ctx.setLineCap(.round)
+                let comb1Start = CGPoint(x: inI.x * 0.68 + tipI.x * 0.32, y: inI.y * 0.68 + tipI.y * 0.32)
+                let comb1End = CGPoint(x: outI.x * 0.72 + tipI.x * 0.28, y: outI.y * 0.72 + tipI.y * 0.28)
+                ctx.move(to: comb1Start)
+                ctx.addQuadCurve(to: comb1End, control: CGPoint(x: (comb1Start.x + comb1End.x) * 0.5, y: (comb1Start.y + comb1End.y) * 0.5 - 1.8))
+                let comb2Start = CGPoint(x: inI.x * 0.42 + tipI.x * 0.58, y: inI.y * 0.42 + tipI.y * 0.58)
+                let comb2End = CGPoint(x: outI.x * 0.48 + tipI.x * 0.52, y: outI.y * 0.48 + tipI.y * 0.52)
+                ctx.move(to: comb2Start)
+                ctx.addQuadCurve(to: comb2End, control: CGPoint(x: (comb2Start.x + comb2End.x) * 0.5, y: (comb2Start.y + comb2End.y) * 0.5 - 1.4))
+                ctx.strokePath()
+
+                // 3 soft combed snow-white ear-furnishing strokes fanning horizontally across the ear opening
+                RGBA.hex(0xFFFFFF, 0.96).setStroke(in: ctx)
+                ctx.setLineWidth(1.55)
+                ctx.setLineCap(.round)
+                for (frac, endLat) in [(CGFloat(0.20), CGFloat(0.76)), (CGFloat(0.42), CGFloat(0.68)), (CGFloat(0.64), CGFloat(0.56))] {
+                    let sPt = CGPoint(x: inI.x * (1.0 - frac) + tipI.x * frac, y: inI.y * (1.0 - frac) + tipI.y * frac)
+                    let ePt = CGPoint(x: sPt.x * (1.0 - endLat) + (outI.x * (1.0 - frac * 0.85) + tipI.x * (frac * 0.85)) * endLat,
+                                      y: sPt.y * (1.0 - endLat) + (outI.y * (1.0 - frac * 0.85) + tipI.y * (frac * 0.85)) * endLat - 0.6)
+                    ctx.move(to: sPt)
+                    ctx.addQuadCurve(to: ePt, control: CGPoint(x: (sPt.x + ePt.x) * 0.5, y: (sPt.y + ePt.y) * 0.5 - 1.1))
+                }
+                ctx.strokePath()
+                ctx.restoreGState()
+            } else if isWuhua || isExotic || isNaonao || isDobby || isGougou {
                 let tuftCol: RGBA = isGougou
                     ? RGBA.hex(0xF5F6F8, 0.88)
                     : (isExotic
                         ? RGBA.hex(0xEFE6D8, 0.88)
-                        : (isDatou ? RGBA.hex(0xFBF8F1, 0.88) : (isDobby ? RGBA.hex(0xF8F7F3, 0.86) : (isNaonao ? RGBA.hex(0xF6F2E8, 0.80) : RGBA.hex(0xFAF9F7, 0.88)))))
+                        : (isDobby ? RGBA.hex(0xF8F7F3, 0.86) : (isNaonao ? RGBA.hex(0xF6F2E8, 0.80) : RGBA.hex(0xFAF9F7, 0.88))))
                 tuftCol.setStroke(in: ctx)
                 ctx.setLineWidth(1.45)
                 ctx.setLineCap(.round)
                 ctx.move(to: CGPoint(x: inI.x + sign * 0.8, y: inI.y + 1.5))
                 ctx.addLine(to: CGPoint(x: (inI.x + outI.x) * 0.52, y: (inI.y + outI.y) * 0.5 - 3.0))
-                if isExotic || isDatou {
+                if isExotic {
                     ctx.move(to: CGPoint(x: inI.x + sign * 2.2, y: inI.y + 3.2))
                     ctx.addLine(to: CGPoint(x: (inI.x + outI.x) * 0.58, y: (inI.y + outI.y) * 0.5 - 0.6))
                 }
@@ -8743,10 +8918,27 @@ enum CatRenderer {
                     }
                     drawFeatheredMittenCuff(cuffGrad)
                     if coat == .ragdollTagore {
-                        // Subtle warm taupe rim on Tagore's crisp snow-white mittens so they stay legible over his white chest ruff!
-                        RGBA.hex(0xA89C92, 0.55).setStroke(in: ctx)
+                        // Delicate warm smoky-taupe forearm rim so Tagore's seal-brown sleeves stay legible on dark backgrounds + crisp warm-ivory mittens & dainty toe-clefts!
+                        let outerBase = outlineOnLeftSide ? count : 0
+                        if count > 4 {
+                            RGBA.hex(0x8C7563, 0.42).setStroke(in: ctx)
+                            ctx.setLineWidth(1.05)
+                            ctx.setLineCap(.round)
+                            ctx.move(to: buf[outerBase + 3])
+                            for idx in 4..<count { ctx.addLine(to: buf[outerBase + idx]) }
+                            ctx.strokePath()
+                        }
+                        RGBA.hex(0xB5A698, 0.52).setStroke(in: ctx)
                         ctx.setLineWidth(1.05)
                         ctx.strokeEllipse(in: pawRect)
+                        RGBA.hex(0xB5A698, 0.48).setStroke(in: ctx)
+                        ctx.setLineWidth(1.0)
+                        ctx.setLineCap(.round)
+                        for dx: CGFloat in [-2.5, 2.5] {
+                            ctx.move(to: CGPoint(x: end.x + dx, y: end.y + 0.5))
+                            ctx.addLine(to: CGPoint(x: end.x + dx, y: end.y + 4.5))
+                        }
+                        ctx.strokePath()
                     }
                 }
 
@@ -8792,8 +8984,8 @@ enum CatRenderer {
                     ctx.strokePath()
                 }
 
-                // Part 5 — Fluffy Feathered Forelegs ("Fur Pants") & Paw Toe-Tufts for Chinchilla Yige & Ragdoll Tagore!
-                if coat == .chinchillaYige || coat == .ragdollTagore {
+                // Part 5 — Fluffy Feathered Forelegs ("Fur Pants") & Paw Toe-Tufts (Chinchilla Yige only; Tagore's seal-mitted forearms stay smooth & plush when moving!)
+                if coat == .chinchillaYige {
                     let isYigeLimb = (coat == .chinchillaYige)
                     let outerBase = outlineOnLeftSide ? count : 0
                     let outSign: CGFloat = outlineOnLeftSide ? -1.0 : 1.0
@@ -9655,9 +9847,9 @@ enum CatRenderer {
             ctx.fill(CGRect(x: seatX - 65, y: torsoTopY - 6, width: 130, height: 120))
         }
         if isTagore {
-            // Roasted walnut/seal-brown shoulders & outer flanks on Ragdoll Tagore!
-            RGBA.hex(0x6B523F, 0.88).setFill(in: ctx)
-            ctx.fill(CGRect(x: seatX - 65, y: torsoTopY - 6, width: 130, height: 120))
+            // Soft smoky-fawn to walnut-seal lower flanks on Ragdoll Tagore (matching smooth colorpoint gradient!)
+            RGBA.hex(0x5E4738, 0.62).setFill(in: ctx)
+            ctx.fill(CGRect(x: seatX - 65, y: torsoTopY + 14, width: 130, height: 100))
         } else if isGougou {
             // British charcoal-slate blue outer flanks encroaching onto mid-abdomen around Gougou's snow-white belly!
             RGBA.hex(0x424750, 0.96).setFill(in: ctx)
@@ -9786,11 +9978,17 @@ enum CatRenderer {
             ctx.saveGState()
             ctx.setLineCap(.round)
             ctx.setLineJoin(.round)
-            let bellyFlankTufts: [(y: CGFloat, wOff: CGFloat, reach: CGFloat)] = [
-                (158.0, torsoW - 3.5, 7.6),
-                (178.0, torsoW - 0.5, 8.8),
-                (198.0, torsoW - 3.0, 7.4)
-            ]
+            let bellyFlankTufts: [(y: CGFloat, wOff: CGFloat, reach: CGFloat)] = isYige
+                ? [
+                    (158.0, torsoW - 3.5, 7.6),
+                    (178.0, torsoW - 0.5, 8.8),
+                    (198.0, torsoW - 3.0, 7.4)
+                ]
+                : [
+                    (160.0, torsoW - 2.5, 3.8),
+                    (180.0, torsoW - 0.5, 4.2),
+                    (198.0, torsoW - 2.5, 3.6)
+                ]
             for sign: CGFloat in [-1, 1] {
                 for (fIdx, fl) in bellyFlankTufts.enumerated() {
                     let p0 = CGPoint(x: seatX + sign * (fl.wOff - 3.8), y: fl.y - 5.2)
@@ -9800,28 +9998,26 @@ enum CatRenderer {
                     let c2 = CGPoint(x: seatX + sign * (fl.wOff + fl.reach * 0.34), y: fl.y + 8.6)
                     let ff = CGMutablePath()
                     ff.move(to: p0); ff.addQuadCurve(to: pTip, control: c0); ff.addQuadCurve(to: p2, control: c2); ff.closeSubpath()
-                    let fillC: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.98) : (fIdx == 0 ? RGBA.hex(0x6A5240, 0.98) : RGBA.hex(0x4E3A2C, 0.98))
+                    let fillC: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.98) : (fIdx == 0 ? RGBA.hex(0x8C735F, 0.96) : RGBA.hex(0x5E4738, 0.96))
                     fillC.setFill(in: ctx); ctx.addPath(ff); ctx.fillPath()
                     let fe = CGMutablePath()
                     fe.move(to: p0); fe.addQuadCurve(to: pTip, control: c0); fe.addQuadCurve(to: p2, control: c2)
-                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0x9C8978, 0.42)).setStroke(in: ctx)
-                    ctx.setLineWidth(0.90); ctx.addPath(fe); ctx.strokePath()
+                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0x9A8470, 0.34)).setStroke(in: ctx)
+                    ctx.setLineWidth(0.88); ctx.addPath(fe); ctx.strokePath()
                 }
             }
-            // Soft feathered snow-white chest mane fanning just beneath chin!
+            // Soft feathered chest cloud ruff fanning gently beneath chin!
             let bellyMane = CGMutablePath()
-            bellyMane.move(to: CGPoint(x: seatX - 30.0, y: 138.0))
-            bellyMane.addLine(to: CGPoint(x: seatX + 30.0, y: 138.0))
-            bellyMane.addQuadCurve(to: CGPoint(x: seatX + 21.5, y: 152.0), control: CGPoint(x: seatX + 28.5, y: 146.5))
-            bellyMane.addQuadCurve(to: CGPoint(x: seatX + 11.0, y: 149.0), control: CGPoint(x: seatX + 16.0, y: 151.5))
-            bellyMane.addQuadCurve(to: CGPoint(x: seatX, y: 159.0), control: CGPoint(x: seatX + 6.0, y: 156.5))
-            bellyMane.addQuadCurve(to: CGPoint(x: seatX - 11.0, y: 149.0), control: CGPoint(x: seatX - 6.0, y: 156.5))
-            bellyMane.addQuadCurve(to: CGPoint(x: seatX - 21.5, y: 152.0), control: CGPoint(x: seatX - 16.0, y: 151.5))
-            bellyMane.addQuadCurve(to: CGPoint(x: seatX - 30.0, y: 138.0), control: CGPoint(x: seatX - 28.5, y: 146.5))
+            bellyMane.move(to: CGPoint(x: seatX - 24.0, y: 138.0))
+            bellyMane.addLine(to: CGPoint(x: seatX + 24.0, y: 138.0))
+            bellyMane.addQuadCurve(to: CGPoint(x: seatX + 16.5, y: 151.0), control: CGPoint(x: seatX + 24.0, y: 146.5))
+            bellyMane.addQuadCurve(to: CGPoint(x: seatX, y: 157.0), control: CGPoint(x: seatX + 8.0, y: 156.5))
+            bellyMane.addQuadCurve(to: CGPoint(x: seatX - 16.5, y: 151.0), control: CGPoint(x: seatX - 8.0, y: 156.5))
+            bellyMane.addQuadCurve(to: CGPoint(x: seatX - 24.0, y: 138.0), control: CGPoint(x: seatX - 24.0, y: 146.5))
             bellyMane.closeSubpath()
-            (isYige ? RGBA.hex(0xFFFFFF, 0.98) : RGBA.hex(0xFAF8F4, 0.98)).setFill(in: ctx)
+            (isYige ? RGBA.hex(0xFFFFFF, 0.98) : RGBA.hex(0xF6F1E8, 0.98)).setFill(in: ctx)
             ctx.addPath(bellyMane); ctx.fillPath()
-            (isYige ? RGBA.hex(0xC5CEDB, 0.50) : RGBA.hex(0xD6CEC3, 0.52)).setStroke(in: ctx)
+            (isYige ? RGBA.hex(0xC5CEDB, 0.48) : RGBA.hex(0xCBBBA8, 0.38)).setStroke(in: ctx)
             ctx.setLineWidth(0.95); ctx.addPath(bellyMane); ctx.strokePath()
             ctx.restoreGState()
         }
@@ -10097,35 +10293,26 @@ enum CatRenderer {
             ctx.setLineCap(.round)
             ctx.setLineJoin(.round)
             let hasHat = (physics.assignedHat != .none)
-            for (cx, ch, lean, centerTint): (CGFloat, CGFloat, CGFloat, Bool) in [
-                (-17.0, 6.0, -4.8, false),
-                ( -8.5, 7.4, -2.4, false),
-                (  0.0, 8.0,  0.4, true),
-                (  8.5, 7.4,  2.6, false),
-                ( 17.0, 6.0,  4.8, false)
-            ] {
-                if hasHat && abs(cx) < 7.0 { continue }
-                let sc: CGFloat = hasHat ? 0.78 : 1.0
-                let by = hTop + abs(cx) * abs(cx) * 0.009 + 2.0
-                let pL = CGPoint(x: cx - 4.0 * sc, y: by + 1.0)
-                let pR = CGPoint(x: cx + 4.0 * sc, y: by + 1.0)
-                let pTip = CGPoint(x: cx + lean * sc, y: by - ch * sc)
-                let cL = CGPoint(x: cx - 1.8 * sc + lean * 0.3 * sc, y: by - ch * 0.48 * sc)
-                let cR = CGPoint(x: cx + 1.8 * sc + lean * 0.4 * sc, y: by - ch * 0.42 * sc)
-                let wf = CGMutablePath()
-                wf.move(to: pL); wf.addQuadCurve(to: pTip, control: cL); wf.addQuadCurve(to: pR, control: cR); wf.closeSubpath()
-                let fillC: RGBA = isYige ? RGBA.hex(0xFFFFFF, 0.98) : (centerTint ? RGBA.hex(0x8C7868, 0.92) : RGBA.hex(0xEDE7DF, 0.98))
-                let edgeC: RGBA = isYige ? RGBA.hex(0xB8C2D0, 0.45) : RGBA.hex(0x9C8978, 0.45)
-                fillC.setFill(in: ctx); ctx.addPath(wf); ctx.fillPath()
-                let we = CGMutablePath()
-                we.move(to: pL); we.addQuadCurve(to: pTip, control: cL); we.addQuadCurve(to: pR, control: cR)
-                edgeC.setStroke(in: ctx); ctx.setLineWidth(0.90); ctx.addPath(we); ctx.strokePath()
-            }
-            let bellyCheekTufts: [(yT: CGFloat, yTip: CGFloat, yB: CGFloat, reach: CGFloat)] = [
-                (-2.0,  5.0, 10.2, 10.5),
-                ( 4.2, 11.8, 17.2, 13.5),
-                (11.0, 18.2, 22.0, 10.6)
-            ]
+            drawLonghairCrownLoft(
+                in: ctx,
+                isYige: isYige,
+                hasHat: hasHat,
+                crownY: hTop,
+                shiftX: 0.0,
+                curveCoeff: 0.009,
+                mapPoint: { CGPoint(x: $0, y: $1) }
+            )
+            let bellyCheekTufts: [(yT: CGFloat, yTip: CGFloat, yB: CGFloat, reach: CGFloat)] = isYige
+                ? [
+                    (-2.0,  5.0, 10.2, 10.5),
+                    ( 4.2, 11.8, 17.2, 13.5),
+                    (11.0, 18.2, 22.0, 10.6)
+                ]
+                : [
+                    (-1.0,  5.5, 11.0, 6.2),
+                    ( 5.0, 12.2, 18.0, 7.6),
+                    (11.8, 18.4, 22.5, 5.8)
+                ]
             for sign: CGFloat in [-1, 1] {
                 for (idx, tc) in bellyCheekTufts.enumerated() {
                     let p0 = CGPoint(x: sign * (hW - 4.5), y: tc.yT)
@@ -10137,12 +10324,12 @@ enum CatRenderer {
                     lf.move(to: p0); lf.addQuadCurve(to: pTip, control: c0); lf.addQuadCurve(to: p2, control: c2); lf.closeSubpath()
                     let fillC: RGBA = isYige
                         ? (idx % 2 == 0 ? RGBA.hex(0xFFFFFF, 0.99) : RGBA.hex(0xF5F8FC, 0.99))
-                        : (idx % 2 == 0 ? RGBA.hex(0xECE6DE, 0.98) : RGBA.hex(0xE4DDD3, 0.98))
+                        : (idx % 2 == 0 ? RGBA.hex(0xE8DFD3, 0.97) : RGBA.hex(0xDFD3C3, 0.97))
                     fillC.setFill(in: ctx); ctx.addPath(lf); ctx.fillPath()
                     let le = CGMutablePath()
                     le.move(to: p0); le.addQuadCurve(to: pTip, control: c0); le.addQuadCurve(to: p2, control: c2)
-                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0x9C8978, 0.48)).setStroke(in: ctx)
-                    ctx.setLineWidth(0.92); ctx.addPath(le); ctx.strokePath()
+                    (isYige ? RGBA.hex(0xB4BECC, 0.44) : RGBA.hex(0xA6927E, 0.30)).setStroke(in: ctx)
+                    ctx.setLineWidth(0.88); ctx.addPath(le); ctx.strokePath()
                 }
             }
             ctx.restoreGState()
@@ -10501,8 +10688,8 @@ enum CatRenderer {
             (isYige ? RGBA.hex(0xB4BECC, 0.48) : pawRim).setStroke(in: ctx)
             ctx.setLineWidth(isDarkRim ? 1.5 : 1.05)
             ctx.strokeEllipse(in: mittenRect)
-            if isYige || isTagore {
-                // Tiny delicate white toe-tuft wisps peeking from sides of bunny mittens
+            if isYige {
+                // Tiny delicate white toe-tuft wisps peeking from sides of bunny mittens (Yige only)
                 (isYige ? RGBA.hex(0xFFFFFF, 0.98) : RGBA.hex(0xFAF9F6, 0.98)).setFill(in: ctx)
                 for sDir: CGFloat in [-1.0, 1.0] {
                     let tw = CGMutablePath()

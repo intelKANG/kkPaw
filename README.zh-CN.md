@@ -6,7 +6,7 @@
 
 [![macOS 11+](https://img.shields.io/badge/macOS-11%2B-111827?style=flat-square&logo=apple&logoColor=white)](https://github.com/intelKANG/kkPaw/releases/latest)
 [![Apple Silicon & Intel](https://img.shields.io/badge/Mac-Apple%20Silicon%20%26%20Intel-2563EB?style=flat-square)](https://github.com/intelKANG/kkPaw/releases/latest)
-[![Release v1.8.0](https://img.shields.io/badge/Release-v1.8.0-10B981?style=flat-square)](https://github.com/intelKANG/kkPaw/releases/tag/kkPaw-v1.8.0)
+[![Release v1.8.1](https://img.shields.io/badge/Release-v1.8.1-10B981?style=flat-square)](https://github.com/intelKANG/kkPaw/releases/tag/kkPaw-v1.8.1)
 [![License MIT](https://img.shields.io/badge/License-MIT-6B7280?style=flat-square)](LICENSE)
 
 [English](./README.md) · [简体中文](./README.zh-CN.md)
@@ -34,7 +34,7 @@
 
 ## 下载与安装
 
-1. 下载最新的 [**kkPaw-v1.8.0-macOS-Universal.dmg**](https://github.com/intelKANG/kkPaw/releases/download/kkPaw-v1.8.0/kkPaw-v1.8.0-macOS-Universal.dmg) 安装包（或前往 [GitHub Releases](https://github.com/intelKANG/kkPaw/releases/latest)），打开后将 **kkPaw** 拖入「应用程序」文件夹。
+1. 下载最新的 [**kkPaw-v1.8.1-macOS-Universal.dmg**](https://github.com/intelKANG/kkPaw/releases/download/kkPaw-v1.8.1/kkPaw-v1.8.1-macOS-Universal.dmg) 安装包（或前往 [GitHub Releases](https://github.com/intelKANG/kkPaw/releases/latest)），打开后将 **kkPaw** 拖入「应用程序」文件夹。
 2. 打开 **kkPaw**，可在首次引导弹窗中选择单只或搭档模式并挑选伙伴，把权限引导里的图标直接拖进 **系统设置 → 隐私与安全性 → 输入监控** 即可开始陪伴。
 
 <details>

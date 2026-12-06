@@ -32,45 +32,70 @@ enum AppLanguage: String, CaseIterable {
         }
     }
 
-    static func detectSystemLanguage() -> AppLanguage {
-        let preferred = (Locale.preferredLanguages.first ?? "en").lowercased()
-        if preferred.hasPrefix("zh-hant")
-            || preferred.hasPrefix("zh-hk")
-            || preferred.hasPrefix("zh-tw")
-            || preferred.hasPrefix("zh-mo") {
+    static func matchLanguageTag(_ raw: String) -> AppLanguage? {
+        let tag = raw
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "_", with: "-")
+        guard !tag.isEmpty else { return nil }
+        if tag.hasPrefix("zh-hant")
+            || tag.hasPrefix("zh-hk")
+            || tag.hasPrefix("zh-tw")
+            || tag.hasPrefix("zh-mo")
+            || tag.hasPrefix("yue-hant")
+            || tag.hasPrefix("yue-hk")
+            || tag.hasPrefix("yue-mo") {
             return .zhHant
         }
-        if preferred.hasPrefix("zh") {
+        if tag.hasPrefix("zh") || tag.hasPrefix("yue") || tag.hasPrefix("wuu") {
             return .zhHans
         }
-        if preferred.hasPrefix("ja") {
+        if tag.hasPrefix("ja") {
             return .ja
         }
-        if preferred.hasPrefix("ko") {
+        if tag.hasPrefix("ko") {
             return .ko
         }
-        if preferred.hasPrefix("es") {
+        if tag.hasPrefix("es") {
             return .es
         }
-        if preferred.hasPrefix("fr") {
+        if tag.hasPrefix("fr") {
             return .fr
         }
-        if preferred.hasPrefix("de") {
+        if tag.hasPrefix("de") {
             return .de
+        }
+        if tag.hasPrefix("en") {
+            return .en
+        }
+        return nil
+    }
+
+    static func detectSystemLanguage() -> AppLanguage {
+        var candidates = Locale.preferredLanguages
+        if let globalLanguages = CFPreferencesCopyValue(
+            "AppleLanguages" as CFString,
+            kCFPreferencesAnyApplication,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost
+        ) as? [String] {
+            candidates.append(contentsOf: globalLanguages)
+        }
+        for candidate in candidates {
+            if let matched = matchLanguageTag(candidate) {
+                return matched
+            }
         }
         return .en
     }
 
     static func resolve(_ raw: String) -> AppLanguage {
         let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if normalized.isEmpty || normalized == "auto" {
+        if normalized.isEmpty || normalized.caseInsensitiveCompare("auto") == .orderedSame {
             return detectSystemLanguage()
         }
-        if normalized == "zh" {
-            return .zhHans
-        }
-        if let parsed = AppLanguage(rawValue: normalized) {
-            return parsed == .auto ? detectSystemLanguage() : parsed
+        if let matched = matchLanguageTag(normalized) {
+            return matched
         }
         return .en
     }
@@ -85,10 +110,15 @@ enum AppLanguage: String, CaseIterable {
         current.rawValue
     }
 
-    /// Normalizes the stored preference value (`"zh"` -> `"zh-Hans"`, unknown -> `"auto"`).
+    /// Normalizes the stored preference value (`"zh"` / `"zh-CN"` -> `"zh-Hans"`, unknown -> `"auto"`).
     static func normalizedPreference(_ raw: String) -> String {
-        if raw == "zh" { return AppLanguage.zhHans.rawValue }
-        if AppLanguage(rawValue: raw) != nil { return raw }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty || trimmed.caseInsensitiveCompare("auto") == .orderedSame {
+            return AppLanguage.auto.rawValue
+        }
+        if let matched = matchLanguageTag(trimmed) {
+            return matched.rawValue
+        }
         return AppLanguage.auto.rawValue
     }
 }

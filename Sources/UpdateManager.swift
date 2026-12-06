@@ -27,6 +27,7 @@ final class UpdateManager {
     private var isUpdating = false
     private var isAutoCheckPending = false
     private var workspaceObservers: [NSObjectProtocol] = []
+    private var activeUpdatePanel: UpdateAvailablePanel?
 
     private struct GitHubRelease: Decodable {
         let tagName: String
@@ -132,6 +133,18 @@ final class UpdateManager {
     /// when auto-check is enabled, >= 72h have elapsed since last check, and >= 6h since any failed silent check.
     func scheduleAutomaticCheckIfNeeded() {
         scheduleAutomaticCheck(delay: autoCheckDelay)
+    }
+
+    /// Live-refreshes any currently visible update window when the user changes kkPaw's language.
+    func refreshLanguage() {
+        let work: () -> Void = { [weak self] in
+            self?.activeUpdatePanel?.refreshLanguage()
+        }
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
+        }
     }
 
     private func isAutoCheckDue(now: TimeInterval = Date().timeIntervalSince1970) -> Bool {
@@ -373,16 +386,20 @@ final class UpdateManager {
 
     // MARK: - Release Notes Sanitizer
 
-    /// Converts raw GitHub Markdown release notes into crisp single-language plain text for `NSAlert.informativeText`,
+    /// Converts raw GitHub Markdown release notes into crisp single-language plain text for the update panel,
     /// removing Markdown syntax and CJK vertical presentation glyphs (`︶`/`︵` etc.) that render as tofu in San Francisco.
-    static func cleanReleaseNotes(_ raw: String, preferChinese: Bool) -> String {
+    static func cleanReleaseNotes(
+        _ raw: String,
+        preferChinese: Bool,
+        traditionalChinese: Bool = false
+    ) -> String {
         let normalized = raw
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty else { return "" }
 
-        // 1. Split across bilingual horizontal-rule dividers (`---`) and pick the active language block.
+        // 1. Split across bilingual horizontal-rule dividers (`---`, `***`, `___`, `- - -`) and pick the active language block.
         var blocks: [String] = []
         var currentBlockLines: [String] = []
         var fenceOpen = false
@@ -392,9 +409,7 @@ final class UpdateManager {
             if trimmed.hasPrefix("```") {
                 fenceOpen.toggle()
             }
-            if !fenceOpen,
-               trimmed.count >= 3,
-               trimmed.allSatisfy({ $0 == "-" }) {
+            if !fenceOpen, isHorizontalRule(trimmed) {
                 let candidate = currentBlockLines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
                 if !candidate.isEmpty {
                     blocks.append(candidate)
@@ -409,17 +424,32 @@ final class UpdateManager {
             blocks.append(trailingBlock)
         }
 
+        // 1b. Fallback: if no HR divider separated bilingual sections, split on explicit bilingual section headings.
+        if blocks.count == 1, let single = blocks.first {
+            let headingBlocks = splitOnBilingualHeadings(single)
+            if headingBlocks.count >= 2 {
+                blocks = headingBlocks
+            }
+        }
+
         let selectedBlock: String
         if blocks.count >= 2 {
             let scored = blocks.map { (text: $0, hanCount: countCJKScalars(in: $0)) }
+            let substantive = scored.filter { !isChecksumOnlyBlock($0.text) }
+            let pool = substantive.isEmpty ? scored : substantive
             if preferChinese {
-                if let best = scored.max(by: { $0.hanCount < $1.hanCount }), best.hanCount > 0 {
+                if let best = pool.max(by: { $0.hanCount < $1.hanCount }), best.hanCount > 0 {
                     selectedBlock = best.text
                 } else {
-                    selectedBlock = blocks.last!
+                    selectedBlock = pool.first?.text ?? blocks.first!
                 }
             } else {
-                selectedBlock = scored.min(by: { $0.hanCount < $1.hanCount })?.text ?? blocks.first!
+                let zeroCJK = pool.filter { $0.hanCount == 0 }
+                if let longestEnglish = zeroCJK.max(by: { $0.text.count < $1.text.count }) {
+                    selectedBlock = longestEnglish.text
+                } else {
+                    selectedBlock = pool.min(by: { $0.hanCount < $1.hanCount })?.text ?? blocks.first!
+                }
             }
         } else {
             selectedBlock = blocks.first ?? normalized
@@ -518,7 +548,77 @@ final class UpdateManager {
         }
 
         let joined = compactLines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        return truncateReleaseNotes(joined, lines: compactLines, maxChars: 500)
+        let truncated = truncateReleaseNotes(joined, lines: compactLines, maxChars: 1500)
+        if preferChinese && traditionalChinese && !truncated.isEmpty {
+            let mutable = NSMutableString(string: truncated)
+            CFStringTransform(mutable, nil, "Hans-Hant" as CFString, false)
+            return mutable as String
+        }
+        return truncated
+    }
+
+    private static func isHorizontalRule(_ trimmed: String) -> Bool {
+        let compact = trimmed.filter { $0 != " " && $0 != "\t" }
+        guard compact.count >= 3 else { return false }
+        return compact.allSatisfy({ $0 == "-" })
+            || compact.allSatisfy({ $0 == "*" })
+            || compact.allSatisfy({ $0 == "_" })
+    }
+
+    private static func isBilingualSectionHeading(_ trimmed: String) -> Bool {
+        guard trimmed.hasPrefix("#") else { return false }
+        let hashes = trimmed.prefix(while: { $0 == "#" })
+        guard hashes.count <= 3 else { return false }
+        let after = trimmed.dropFirst(hashes.count)
+        guard after.first == " " || after.first == "\t" else { return false }
+        let title = String(after).trimmingCharacters(in: .whitespaces).lowercased()
+        return title.contains("what's new")
+            || title.contains("highlights (english)")
+            || title.contains("english release")
+            || title.contains("更新内容")
+            || title.contains("更新说明")
+            || title.contains("更新亮点")
+            || title.contains("中文更新")
+    }
+
+    private static func splitOnBilingualHeadings(_ text: String) -> [String] {
+        var sections: [String] = []
+        var current: [String] = []
+        var fenceOpen = false
+        var sawHeading = false
+
+        for line in text.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                fenceOpen.toggle()
+            }
+            if !fenceOpen, isBilingualSectionHeading(trimmed) {
+                if sawHeading {
+                    let candidate = current.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !candidate.isEmpty {
+                        sections.append(candidate)
+                    }
+                    current.removeAll(keepingCapacity: true)
+                } else {
+                    current.removeAll(keepingCapacity: true)
+                    sawHeading = true
+                }
+            }
+            current.append(line)
+        }
+        let tail = current.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !tail.isEmpty {
+            sections.append(tail)
+        }
+        return sections
+    }
+
+    private static func isChecksumOnlyBlock(_ text: String) -> Bool {
+        let lower = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lower.hasPrefix("### checksum")
+            || lower.hasPrefix("## checksum")
+            || lower.hasPrefix("### verification")
+            || lower.hasPrefix("## verification")
     }
 
     private static func countCJKScalars(in text: String) -> Int {
@@ -697,48 +797,34 @@ final class UpdateManager {
         releasePageURL: URL,
         manual: Bool
     ) {
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = L10n.updateAvailableTitle(remoteVersion)
+        activeUpdatePanel?.closeSilently()
+        activeUpdatePanel = nil
 
-        var info = L10n.updateAvailableVersionLine(local: localVersion, remote: remoteVersion)
-
-        if let rawNotes = releaseNotes {
-            let preferChinese = AppLanguage.resolvedCode.hasPrefix("zh")
-            let cleaned = Self.cleanReleaseNotes(rawNotes, preferChinese: preferChinese)
-            if !cleaned.isEmpty {
-                info += "\n\n" + cleaned
-            }
-        }
-        alert.informativeText = info
-
-        if let zipAsset {
-            alert.addButton(withTitle: L10n.updateNow)
-            alert.addButton(withTitle: L10n.openReleases)
-            alert.addButton(withTitle: L10n.later)
-
-            NSApp.activate(ignoringOtherApps: true)
-            let response = alert.runModal()
-            if response == .alertFirstButtonReturn {
-                clearSkippedVersionIfMatching(remoteVersion)
-                downloadAndInstallUpdate(asset: zipAsset, version: remoteVersion, releasePageURL: releasePageURL)
-            } else if response == .alertSecondButtonReturn {
+        let panel = UpdateAvailablePanel(
+            remoteVersion: remoteVersion,
+            localVersion: localVersion,
+            rawReleaseNotes: releaseNotes,
+            hasDirectDownload: zipAsset != nil,
+            onUpdateNow: { [weak self] in
+                guard let self, let zipAsset else { return }
+                self.activeUpdatePanel = nil
+                self.clearSkippedVersionIfMatching(remoteVersion)
+                self.downloadAndInstallUpdate(asset: zipAsset, version: remoteVersion, releasePageURL: releasePageURL)
+            },
+            onOpenReleases: { [weak self] in
+                self?.activeUpdatePanel = nil
                 NSWorkspace.shared.open(releasePageURL)
-            } else if !manual {
-                recordSkippedVersion(remoteVersion)
+            },
+            onLater: { [weak self] in
+                guard let self else { return }
+                self.activeUpdatePanel = nil
+                if !manual {
+                    self.recordSkippedVersion(remoteVersion)
+                }
             }
-        } else {
-            alert.addButton(withTitle: L10n.openReleases)
-            alert.addButton(withTitle: L10n.later)
-
-            NSApp.activate(ignoringOtherApps: true)
-            let response = alert.runModal()
-            if response == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(releasePageURL)
-            } else if !manual {
-                recordSkippedVersion(remoteVersion)
-            }
-        }
+        )
+        activeUpdatePanel = panel
+        panel.present(activateApp: manual)
     }
 
     // MARK: - Download, Verify & Atomic Install
@@ -1127,5 +1213,261 @@ final class UpdateManager {
                 NSApp.terminate(nil)
             }
         }
+    }
+}
+
+/// Non-blocking native update panel that live-updates its title, buttons, and bilingual release notes
+/// whenever the user switches kkPaw's language.
+private final class UpdateAvailablePanel: NSPanel, NSWindowDelegate {
+    private let remoteVersion: String
+    private let localVersion: String
+    private let rawReleaseNotes: String?
+    private let hasDirectDownload: Bool
+
+    private let onUpdateNow: () -> Void
+    private let onOpenReleases: () -> Void
+    private let onLater: () -> Void
+
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let versionLabel = NSTextField(labelWithString: "")
+    private let notesScrollView = NSScrollView()
+    private let notesTextView = NSTextView()
+    private let updateNowButton = NSButton(title: "", target: nil, action: nil)
+    private let openReleasesButton = NSButton(title: "", target: nil, action: nil)
+    private let laterButton = NSButton(title: "", target: nil, action: nil)
+
+    private var notesHeightConstraint: NSLayoutConstraint?
+    private var defaultsObserver: NSObjectProtocol?
+    private var handledAction = false
+
+    init(
+        remoteVersion: String,
+        localVersion: String,
+        rawReleaseNotes: String?,
+        hasDirectDownload: Bool,
+        onUpdateNow: @escaping () -> Void,
+        onOpenReleases: @escaping () -> Void,
+        onLater: @escaping () -> Void
+    ) {
+        self.remoteVersion = remoteVersion
+        self.localVersion = localVersion
+        self.rawReleaseNotes = rawReleaseNotes
+        self.hasDirectDownload = hasDirectDownload
+        self.onUpdateNow = onUpdateNow
+        self.onOpenReleases = onOpenReleases
+        self.onLater = onLater
+
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 470, height: 344),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+
+        self.title = "kkPaw"
+        self.level = .floating
+        self.isReleasedWhenClosed = false
+        self.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        self.delegate = self
+
+        setupUI()
+        refreshLanguage()
+
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification,
+            object: UserDefaults.standard,
+            queue: .main
+        ) { [weak self] _ in
+            self?.refreshLanguage()
+        }
+    }
+
+    deinit {
+        if let observer = defaultsObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    private func setupUI() {
+        let root = NSView()
+        root.translatesAutoresizingMaskIntoConstraints = false
+        contentView = root
+
+        let iconView = NSImageView()
+        let icon = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+        icon.size = NSSize(width: 48, height: 48)
+        iconView.image = icon
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+
+        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        titleLabel.textColor = .labelColor
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        versionLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        versionLabel.textColor = .secondaryLabelColor
+        versionLabel.lineBreakMode = .byTruncatingTail
+        versionLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        let headerTextStack = NSStackView(views: [titleLabel, versionLabel])
+        headerTextStack.orientation = .vertical
+        headerTextStack.alignment = .leading
+        headerTextStack.spacing = 4
+        headerTextStack.translatesAutoresizingMaskIntoConstraints = false
+
+        notesScrollView.translatesAutoresizingMaskIntoConstraints = false
+        notesScrollView.hasVerticalScroller = true
+        notesScrollView.hasHorizontalScroller = false
+        notesScrollView.autohidesScrollers = true
+        notesScrollView.borderType = .bezelBorder
+        notesScrollView.drawsBackground = true
+        notesScrollView.backgroundColor = .textBackgroundColor
+
+        notesTextView.isEditable = false
+        notesTextView.isSelectable = true
+        notesTextView.drawsBackground = true
+        notesTextView.backgroundColor = .textBackgroundColor
+        notesTextView.textContainerInset = NSSize(width: 8, height: 8)
+        notesTextView.isVerticallyResizable = true
+        notesTextView.isHorizontallyResizable = false
+        notesTextView.autoresizingMask = [.width]
+        notesTextView.textContainer?.widthTracksTextView = true
+        notesScrollView.documentView = notesTextView
+
+        laterButton.bezelStyle = .rounded
+        laterButton.target = self
+        laterButton.action = #selector(handleLater)
+        laterButton.keyEquivalent = "\u{1b}"
+
+        openReleasesButton.bezelStyle = .rounded
+        openReleasesButton.target = self
+        openReleasesButton.action = #selector(handleOpenReleases)
+        if !hasDirectDownload {
+            openReleasesButton.keyEquivalent = "\r"
+        }
+
+        updateNowButton.bezelStyle = .rounded
+        updateNowButton.target = self
+        updateNowButton.action = #selector(handleUpdateNow)
+        updateNowButton.keyEquivalent = "\r"
+        updateNowButton.isHidden = !hasDirectDownload
+
+        let buttonRow = NSStackView(views: [laterButton, openReleasesButton, updateNowButton])
+        buttonRow.orientation = .horizontal
+        buttonRow.alignment = .centerY
+        buttonRow.spacing = 8
+        buttonRow.translatesAutoresizingMaskIntoConstraints = false
+
+        root.addSubview(iconView)
+        root.addSubview(headerTextStack)
+        root.addSubview(notesScrollView)
+        root.addSubview(buttonRow)
+
+        let notesH = notesScrollView.heightAnchor.constraint(equalToConstant: 196)
+        notesHeightConstraint = notesH
+
+        NSLayoutConstraint.activate([
+            root.widthAnchor.constraint(equalToConstant: 470),
+
+            iconView.topAnchor.constraint(equalTo: root.topAnchor, constant: 18),
+            iconView.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
+            iconView.widthAnchor.constraint(equalToConstant: 48),
+            iconView.heightAnchor.constraint(equalToConstant: 48),
+
+            headerTextStack.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 14),
+            headerTextStack.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
+            headerTextStack.centerYAnchor.constraint(equalTo: iconView.centerYAnchor),
+
+            notesScrollView.topAnchor.constraint(equalTo: iconView.bottomAnchor, constant: 14),
+            notesScrollView.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 18),
+            notesScrollView.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
+            notesH,
+
+            buttonRow.topAnchor.constraint(equalTo: notesScrollView.bottomAnchor, constant: 14),
+            buttonRow.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -18),
+            buttonRow.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -16)
+        ])
+    }
+
+    func refreshLanguage() {
+        let activeLang = AppLanguage.current
+        let preferChinese = (activeLang == .zhHans || activeLang == .zhHant)
+
+        titleLabel.stringValue = L10n.updateAvailableTitle(remoteVersion)
+        versionLabel.stringValue = L10n.updateAvailableVersionLine(local: localVersion, remote: remoteVersion)
+        updateNowButton.title = L10n.updateNow
+        openReleasesButton.title = L10n.openReleases
+        laterButton.title = L10n.later
+
+        let cleaned = rawReleaseNotes.map {
+            UpdateManager.cleanReleaseNotes(
+                $0,
+                preferChinese: preferChinese,
+                traditionalChinese: activeLang == .zhHant
+            )
+        } ?? ""
+
+        if cleaned.isEmpty {
+            notesScrollView.isHidden = true
+            notesHeightConstraint?.constant = 0
+        } else {
+            notesScrollView.isHidden = false
+            notesHeightConstraint?.constant = 196
+            let para = NSMutableParagraphStyle()
+            para.lineSpacing = 3.5
+            para.paragraphSpacing = 4.0
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 12.5, weight: .regular),
+                .foregroundColor: NSColor.labelColor,
+                .paragraphStyle: para
+            ]
+            notesTextView.textStorage?.setAttributedString(NSAttributedString(string: cleaned, attributes: attrs))
+            notesTextView.scrollToBeginningOfDocument(nil)
+        }
+        layoutIfNeeded()
+    }
+
+    func present(activateApp: Bool) {
+        refreshLanguage()
+        center()
+        if activateApp {
+            NSApp.activate(ignoringOtherApps: true)
+            makeKeyAndOrderFront(nil)
+        } else {
+            orderFrontRegardless()
+        }
+    }
+
+    func closeSilently() {
+        handledAction = true
+        close()
+    }
+
+    @objc private func handleUpdateNow() {
+        guard !handledAction else { return }
+        handledAction = true
+        close()
+        onUpdateNow()
+    }
+
+    @objc private func handleOpenReleases() {
+        guard !handledAction else { return }
+        handledAction = true
+        close()
+        onOpenReleases()
+    }
+
+    @objc private func handleLater() {
+        guard !handledAction else { return }
+        handledAction = true
+        close()
+        onLater()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard !handledAction else { return }
+        handledAction = true
+        onLater()
     }
 }
