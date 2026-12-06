@@ -23,7 +23,7 @@
 - **15 Built-in Companions** — Choose from **Milkee · Silver Shaded**, **Wuhua · Silver Shaded**, **Matcha · Tabby**, **Naonao · Tabby**, **Mimi · Exotic**, **Yige · Chinchilla**, **Dobby · Munchkin**, **Datou · Golden**, **Tagore · Ragdoll**, **Gougou · Blue & White**, **Dandan · Devon Rex**, plus **Black Cat**, **Siamese**, **Silver Tabby**, and **Orange & White**, with customizable eye colors and keyboard themes.
 
 <div align="center">
-<img src="assets/kkpaw-roster-en.png" alt="kkPaw 9-companion lineup featuring Wuhua, Milkee, Matcha, Naonao, Mimi, Black Cat, Siamese, Silver Tabby, and Orange & White with mix-and-match wardrobe accessories" width="840" />
+<img src="assets/kkpaw-roster-en.png" alt="kkPaw 15-companion lineup featuring Milkee, Wuhua, Yige, Tagore, Datou, Dobby, Gougou, Dandan, Mimi, Naonao, Matcha, Black Cat, Siamese, Silver Tabby, and Orange & White with mix-and-match wardrobe accessories" width="840" />
 </div>
 
 - **Mix-and-Match Wardrobe** — Dress each companion independently in Solo or Duo Mode (`Left · Name` / `Right · Name`) with **5 Hats** (*Lucky Tangerine*, *Frog Knit Beanie*, *Pom-Pom Beanie*, *Mini Gold Crown*, *Red-Ribbon Straw Hat*) and **7 Scarves & Collars** (*Lucky Red Scarf*, *Plaid Scarf*, *Sage Knit Ruffle Bib*, *Fu Cloud Bib*, *Gold Bell Collar*, *Daisy Pearl Collar*, *Pink Bowtie*) — plus an interactive desktop gift blind box and a seasonal *Christmas Surprise*.
