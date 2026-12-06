@@ -559,6 +559,17 @@ enum L10n {
                 fr: "Tagore · Ragdoll",
                 de: "Tagore · Ragdoll"
             )
+        case .blueWhiteGougou:
+            return t(
+                en: "Gougou · Blue & White",
+                zhHans: "狗狗 · 英短蓝白",
+                zhHant: "狗狗 · 英短藍白",
+                ja: "ゴウゴウ · ブリティッシュバイカラー",
+                ko: "거우거우 · 브리티시 바이컬러",
+                es: "Gougou · Azul y Blanco",
+                fr: "Gougou · Bleu et Blanc",
+                de: "Gougou · Blau-Weiß"
+            )
         }
     }
 
@@ -729,6 +740,17 @@ enum L10n {
                 es: "Azul Océano Tagore",
                 fr: "Bleu Océan Tagore",
                 de: "Tagore-Ozeanblau"
+            )
+        case .gougouGoldenAmber:
+            return t(
+                en: "Copper Gold",
+                zhHans: "琥珀铜金",
+                zhHant: "琥珀銅金",
+                ja: "コッパーゴールド",
+                ko: "코퍼 골드",
+                es: "Oro Cobre",
+                fr: "Or Cuivré",
+                de: "Kupfergold"
             )
         }
     }
@@ -2741,14 +2763,170 @@ enum L10n {
 
     static var welcomeGuideSubtitle: String {
         t(
-            en: "Your cozy desktop cat companion reacts to every keystroke, click, and quiet moment.",
-            zhHans: "陪伴你打字、专注与放松的桌面猫咪伙伴。",
-            zhHant: "陪伴你打字、專注與放鬆的桌面貓咪夥伴。",
-            ja: "タイピングやクリックに寄り添うデスクトップ猫パートナー。",
-            ko: "타이핑과 클릭에 반응하며 함께하는 데스크톱 고양이 파트너.",
-            es: "Tu compañero felino de escritorio reacciona a cada tecla y clic.",
-            fr: "Votre compagnon félin de bureau réagit à chaque touche et clic.",
-            de: "Dein Desktop-Katzenbegleiter reagiert auf jeden Tastenanschlag und Klick."
+            en: "Choose 1 or 2 companions below — your desktop updates live.",
+            zhHans: "先选好陪伴模式与喜欢的小猫，桌面将实时预览效果。",
+            zhHant: "先選好陪伴模式與喜歡的小貓，桌面將即時預覽效果。",
+            ja: "下で1匹または2匹のパートナーを選ぶと、デスクトップにすぐ反映されます。",
+            ko: "아래에서 1마리 또는 2마리 파트너를 고르면 데스크톱에 즉시 반영돼요.",
+            es: "Elige 1 o 2 compañeros abajo: tu escritorio se actualiza al instante.",
+            fr: "Choisissez 1 ou 2 compagnons ci-dessous — aperçu en direct sur le bureau.",
+            de: "Wähle unten 1 oder 2 Begleiter — dein Desktop aktualisiert sich live."
+        )
+    }
+
+    static var welcomeStep1ModeLabel: String {
+        t(
+            en: "1. Companion Mode",
+            zhHans: "1. 选择陪伴数量",
+            zhHant: "1. 選擇陪伴數量",
+            ja: "1. パートナーの人数",
+            ko: "1. 함께할 마릿수",
+            es: "1. Modo de Compañía",
+            fr: "1. Mode de Compagnie",
+            de: "1. Begleitermodus"
+        )
+    }
+
+    static var welcomeModeSoloTitle: String {
+        t(
+            en: "1 Companion",
+            zhHans: "单只陪伴",
+            zhHant: "單隻陪伴",
+            ja: "1匹でのんびり",
+            ko: "1마리 함께",
+            es: "1 Compañero",
+            fr: "1 Compagnon",
+            de: "1 Begleiter"
+        )
+    }
+
+    static var welcomeModeSoloDesc: String {
+        t(
+            en: "Solo desk buddy",
+            zhHans: "1 只伙伴专心陪你",
+            zhHant: "1 隻夥伴專心陪你",
+            ja: "1匹がそばで見守る",
+            ko: "1마리가 곁에서 함께",
+            es: "Un amigo fiel en tu mesa",
+            fr: "Un compagnon dédié",
+            de: "Ein treuer Begleiter"
+        )
+    }
+
+    static var welcomeModeDuoTitle: String {
+        t(
+            en: "2 Companions",
+            zhHans: "搭档模式",
+            zhHant: "搭檔模式",
+            ja: "デュオモード",
+            ko: "듀오 모드",
+            es: "2 Compañeros",
+            fr: "2 Compagnons",
+            de: "2 Begleiter"
+        )
+    }
+
+    static var welcomeModeDuoDesc: String {
+        t(
+            en: "Side-by-side duo",
+            zhHans: "2 只伙伴并肩互动",
+            zhHant: "2 隻夥伴並肩互動",
+            ja: "2匹が並んで楽しく交流",
+            ko: "2마리가 나란히 교감",
+            es: "Dúo lado a lado",
+            fr: "Duo côte à côte",
+            de: "Duo Seite an Seite"
+        )
+    }
+
+    static var welcomeStep2PickLabel: String {
+        t(
+            en: "2. Choose Your Cat(s)",
+            zhHans: "2. 选择哪只小猫",
+            zhHant: "2. 選擇哪隻小貓",
+            ja: "2. パートナーの猫を選ぶ",
+            ko: "2. 고양이 선택하기",
+            es: "2. Elige tu(s) Gato(s)",
+            fr: "2. Choisir votre/vos Chat(s)",
+            de: "2. Katze(n) auswählen"
+        )
+    }
+
+    static var welcomeSoloCatSlotLabel: String {
+        t(
+            en: "Companion",
+            zhHans: "桌面伙伴",
+            zhHant: "桌面夥伴",
+            ja: "デスクトップ猫",
+            ko: "데스크톱 파트너",
+            es: "Compañero",
+            fr: "Compagnon",
+            de: "Begleiter"
+        )
+    }
+
+    static var welcomeDuoLeftSlotLabel: String {
+        t(
+            en: "Left Companion",
+            zhHans: "左侧伙伴",
+            zhHant: "左側夥伴",
+            ja: "左のパートナー",
+            ko: "왼쪽 파트너",
+            es: "Compañero Izq.",
+            fr: "Compagnon Gauche",
+            de: "Linker Begleiter"
+        )
+    }
+
+    static var welcomeDuoRightSlotLabel: String {
+        t(
+            en: "Right Partner",
+            zhHans: "右侧伙伴",
+            zhHant: "右側夥伴",
+            ja: "右のパートナー",
+            ko: "오른쪽 파트너",
+            es: "Compañero Der.",
+            fr: "Compagnon Droit",
+            de: "Rechter Partner"
+        )
+    }
+
+    static var welcomeAccessoriesTipTitle: String {
+        t(
+            en: "Right-Click to Dress Up Accessories",
+            zhHans: "右键小猫自行穿戴配饰",
+            zhHant: "右鍵小貓自行穿戴配飾",
+            ja: "右クリックでアクセサリー着せ替え",
+            ko: "우클릭으로 액세서리 꾸미기",
+            es: "Clic Derecho para Vestir Accesorios",
+            fr: "Clic Droit pour Habiller d'Accessoires",
+            de: "Rechtsklick für schicke Accessoires"
+        )
+    }
+
+    static var welcomeAccessoriesTipBody: String {
+        t(
+            en: "Right-click your cat on the desk (or click the menu bar paw icon) anytime to put on hats and collars/scarves for each companion, or adjust sounds and size.",
+            zhHans: "随时右键点击桌面上的小猫（或点击顶部菜单栏爪印图标），即可为伙伴自由穿戴帽子、围脖等配饰，或调整打字/呼噜音效与尺寸。",
+            zhHant: "隨時右鍵點擊桌面上的小貓（或點擊頂部選單列爪印圖示），即可為夥伴自由穿戴帽子、圍脖等配飾，或調整打字/呼嚕音效與尺寸。",
+            ja: "デスクトップの猫を右クリック（またはメニューバーの肉球アイコンをクリック）すれば、帽子やスカーフの着せ替え、タイピング音・ゴロゴロ音やサイズ調整がいつでもできます。",
+            ko: "언제든 데스크톱 고양이를 우클릭(또는 메뉴 막대 발바닥 아이콘 클릭)해 모자·스카프 등 액세서리를 입히거나 타이핑·골골송 사운드와 크기를 조절할 수 있어요.",
+            es: "Haz clic derecho en tu gato (o en la huella de la barra de menú) en cualquier momento para ponerle sombreros, pañuelos o ajustar sonidos y tamaño.",
+            fr: "Faites un clic droit sur votre chat (ou cliquez sur la patte dans la barre des menus) à tout moment pour ajouter chapeaux, foulards ou régler les sons et la taille.",
+            de: "Klicke jederzeit mit rechts auf deine Katze (oder das Pfoten-Symbol in der Menüleiste), um Hüte und Halstücher anzulegen oder Sounds und Größe anzupassen."
+        )
+    }
+
+    static var welcomeGestureFootnote: String {
+        t(
+            en: "Tip: Pet head/belly to purr · Drag to move · Double-click to play",
+            zhHans: "小贴士：抚摸头顶或肚皮听呼噜 · 按住拖动位置 · 双击触发互动",
+            zhHant: "小貼士：撫摸頭頂或肚皮聽呼嚕 · 按住拖動位置 · 雙擊觸發互動",
+            ja: "ヒント：頭やお腹をなでてゴロゴロ · ドラッグで移動 · ダブルクリックで遊ぶ",
+            ko: "팁: 머리·배 쓰다듬기로 골골송 · 드래그로 이동 · 더블클릭으로 놀기",
+            es: "Tip: Acaricia cabeza/barriga para ronroneo · Arrastra · Doble clic para jugar",
+            fr: "Astuce : Caressez tête/ventre pour ronronner · Glissez · Double-clic pour jouer",
+            de: "Tipp: Kopf/Bauch streicheln zum Schnurren · Ziehen · Doppelklick zum Spielen"
         )
     }
 

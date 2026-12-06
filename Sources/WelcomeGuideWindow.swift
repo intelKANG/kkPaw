@@ -2,14 +2,313 @@ import Foundation
 import AppKit
 import QuartzCore
 
+/// Interactive mode option card (Solo vs Duo `搭档模式`) with hover, selection glow, and checkmark.
+private final class WelcomeModeOptionCard: NSView {
+    private let iconBadge = NSView()
+    private let iconView = NSImageView()
+    private let checkmarkView = NSImageView()
+    let titleLabel = NSTextField(labelWithString: "")
+    let descLabel = NSTextField(labelWithString: "")
+
+    var onSelect: (() -> Void)?
+    var isSelected: Bool = false {
+        didSet {
+            if oldValue != isSelected {
+                updateAppearance()
+            }
+        }
+    }
+
+    private var isHovered = false { didSet { updateAppearance() } }
+    private var isPressed = false { didSet { updateAppearance() } }
+    private var trackingAreaRef: NSTrackingArea?
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    init(symbolName: String) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        layer?.cornerRadius = 12
+        layer?.masksToBounds = true
+
+        iconBadge.translatesAutoresizingMaskIntoConstraints = false
+        iconBadge.wantsLayer = true
+        iconBadge.layer?.cornerRadius = 8.5
+
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        iconView.imageScaling = .scaleProportionallyDown
+        if let symbol = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+            iconView.image = symbol.withSymbolConfiguration(cfg) ?? symbol
+        }
+        iconBadge.addSubview(iconView)
+
+        checkmarkView.translatesAutoresizingMaskIntoConstraints = false
+        checkmarkView.imageScaling = .scaleProportionallyDown
+        if let check = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil) {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 13.5, weight: .semibold)
+            checkmarkView.image = check.withSymbolConfiguration(cfg) ?? check
+        }
+        checkmarkView.contentTintColor = NSColor(calibratedRed: 0.82, green: 0.97, blue: 0.36, alpha: 1.0)
+
+        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.textColor = .white
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        descLabel.font = .systemFont(ofSize: 11, weight: .regular)
+        descLabel.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.68)
+        descLabel.lineBreakMode = .byTruncatingTail
+        descLabel.maximumNumberOfLines = 1
+        descLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        descLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        addSubview(iconBadge)
+        addSubview(titleLabel)
+        addSubview(descLabel)
+        addSubview(checkmarkView)
+
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 62),
+
+            iconBadge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            iconBadge.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconBadge.widthAnchor.constraint(equalToConstant: 30),
+            iconBadge.heightAnchor.constraint(equalToConstant: 30),
+
+            iconView.centerXAnchor.constraint(equalTo: iconBadge.centerXAnchor),
+            iconView.centerYAnchor.constraint(equalTo: iconBadge.centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 18),
+            iconView.heightAnchor.constraint(equalToConstant: 18),
+
+            checkmarkView.topAnchor.constraint(equalTo: topAnchor, constant: 7),
+            checkmarkView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
+            checkmarkView.widthAnchor.constraint(equalToConstant: 15),
+            checkmarkView.heightAnchor.constraint(equalToConstant: 15),
+
+            titleLabel.leadingAnchor.constraint(equalTo: iconBadge.trailingAnchor, constant: 9),
+            titleLabel.trailingAnchor.constraint(equalTo: checkmarkView.leadingAnchor, constant: -4),
+            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 12),
+
+            descLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            descLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            descLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2.5)
+        ])
+
+        updateAppearance()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func updateAppearance() {
+        checkmarkView.isHidden = !isSelected
+        if isSelected {
+            let fillAlpha: CGFloat = isPressed ? 0.24 : (isHovered ? 0.20 : 0.16)
+            layer?.backgroundColor = NSColor(calibratedRed: 0.78, green: 0.95, blue: 0.28, alpha: fillAlpha).cgColor
+            layer?.borderWidth = 1.5
+            layer?.borderColor = NSColor(calibratedRed: 0.80, green: 0.96, blue: 0.32, alpha: 0.88).cgColor
+
+            iconBadge.layer?.backgroundColor = NSColor(calibratedRed: 0.78, green: 0.95, blue: 0.28, alpha: 0.22).cgColor
+            iconBadge.layer?.borderWidth = 0.75
+            iconBadge.layer?.borderColor = NSColor(calibratedRed: 0.80, green: 0.96, blue: 0.32, alpha: 0.42).cgColor
+            iconView.contentTintColor = NSColor(calibratedRed: 0.84, green: 0.98, blue: 0.38, alpha: 1.0)
+            descLabel.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.82)
+        } else {
+            let fillAlpha: CGFloat = isPressed ? 0.14 : (isHovered ? 0.105 : 0.065)
+            let borderAlpha: CGFloat = isHovered ? 0.22 : 0.12
+            layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: fillAlpha).cgColor
+            layer?.borderWidth = 1.0
+            layer?.borderColor = NSColor(calibratedWhite: 1.0, alpha: borderAlpha).cgColor
+
+            iconBadge.layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: 0.09).cgColor
+            iconBadge.layer?.borderWidth = 0.75
+            iconBadge.layer?.borderColor = NSColor(calibratedWhite: 1.0, alpha: 0.12).cgColor
+            iconView.contentTintColor = NSColor(calibratedWhite: 1.0, alpha: 0.78)
+            descLabel.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.66)
+        }
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let existing = trackingAreaRef {
+            removeTrackingArea(existing)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingAreaRef = area
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        isPressed = false
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isPressed = true
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let wasPressed = isPressed
+        isPressed = false
+        guard wasPressed else { return }
+        let loc = convert(event.locationInWindow, from: nil)
+        if bounds.contains(loc) {
+            onSelect?()
+        }
+    }
+}
+
+/// Hover-aware dropdown pill button displaying a leading tinted paw, cat name, and trailing chevron.
+private final class WelcomeCompanionPickerButton: NSView {
+    private let pawView = NSImageView()
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let chevronView = NSImageView()
+
+    var onPress: ((WelcomeCompanionPickerButton) -> Void)?
+
+    private var isHovered = false { didSet { updateAppearance() } }
+    private var isMenuOpen = false { didSet { updateAppearance() } }
+    private var trackingAreaRef: NSTrackingArea?
+
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    init(pawTintColor: NSColor) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        wantsLayer = true
+        layer?.cornerRadius = 8.5
+        layer?.masksToBounds = true
+
+        pawView.translatesAutoresizingMaskIntoConstraints = false
+        pawView.imageScaling = .scaleProportionallyDown
+        if let paw = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: nil) {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
+            pawView.image = paw.withSymbolConfiguration(cfg) ?? paw
+        }
+        pawView.contentTintColor = pawTintColor
+
+        titleLabel.font = .systemFont(ofSize: 12.5, weight: .semibold)
+        titleLabel.textColor = .white
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        chevronView.translatesAutoresizingMaskIntoConstraints = false
+        chevronView.imageScaling = .scaleProportionallyDown
+        if let chevron = NSImage(systemSymbolName: "chevron.up.chevron.down", accessibilityDescription: nil) {
+            let cfg = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+            chevronView.image = chevron.withSymbolConfiguration(cfg) ?? chevron
+        }
+        chevronView.contentTintColor = NSColor(calibratedWhite: 1.0, alpha: 0.65)
+
+        addSubview(pawView)
+        addSubview(titleLabel)
+        addSubview(chevronView)
+
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(equalToConstant: 30),
+
+            pawView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
+            pawView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pawView.widthAnchor.constraint(equalToConstant: 14),
+            pawView.heightAnchor.constraint(equalToConstant: 14),
+
+            titleLabel.leadingAnchor.constraint(equalTo: pawView.trailingAnchor, constant: 7),
+            titleLabel.trailingAnchor.constraint(equalTo: chevronView.leadingAnchor, constant: -6),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+
+            chevronView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
+            chevronView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            chevronView.widthAnchor.constraint(equalToConstant: 12),
+            chevronView.heightAnchor.constraint(equalToConstant: 12)
+        ])
+
+        updateAppearance()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func setCatTitle(_ text: String) {
+        titleLabel.stringValue = text
+    }
+
+    private func updateAppearance() {
+        let bgAlpha: CGFloat = isMenuOpen ? 0.21 : (isHovered ? 0.16 : 0.10)
+        let borderAlpha: CGFloat = isMenuOpen ? 0.34 : (isHovered ? 0.25 : 0.15)
+        layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: bgAlpha).cgColor
+        layer?.borderWidth = 1
+        layer?.borderColor = NSColor(calibratedWhite: 1.0, alpha: borderAlpha).cgColor
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let existing = trackingAreaRef {
+            removeTrackingArea(existing)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingAreaRef = area
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isMenuOpen = true
+        onPress?(self)
+        isMenuOpen = false
+        if let win = window {
+            let loc = convert(win.mouseLocationOutsideOfEventStream, from: nil)
+            isHovered = bounds.contains(loc)
+        } else {
+            isHovered = false
+        }
+    }
+}
+
 /// Translucent rounded tip card with a tinted SF Symbol icon badge and wrapping copy.
 private final class WelcomeTipCardView: NSView {
     private let iconBadge = NSView()
     private let iconView = NSImageView()
-    let titleLabel = NSTextField(labelWithString: "")
+    let titleLabel = NSTextField(wrappingLabelWithString: "")
     let bodyLabel = NSTextField(wrappingLabelWithString: "")
 
-    init(symbolName: String, tintColor: NSColor) {
+    init(symbolName: String, tintColor: NSColor, textMaxWidth: CGFloat) {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
@@ -23,7 +322,7 @@ private final class WelcomeTipCardView: NSView {
         iconBadge.layer?.cornerRadius = 9
         iconBadge.layer?.backgroundColor = tintColor.withAlphaComponent(0.18).cgColor
         iconBadge.layer?.borderWidth = 0.75
-        iconBadge.layer?.borderColor = tintColor.withAlphaComponent(0.32).cgColor
+        iconBadge.layer?.borderColor = tintColor.withAlphaComponent(0.34).cgColor
 
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.imageScaling = .scaleProportionallyDown
@@ -36,20 +335,22 @@ private final class WelcomeTipCardView: NSView {
 
         titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         titleLabel.textColor = .white
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.maximumNumberOfLines = 1
+        titleLabel.maximumNumberOfLines = 2
+        titleLabel.preferredMaxLayoutWidth = textMaxWidth
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
 
         bodyLabel.font = .systemFont(ofSize: 11.5, weight: .regular)
-        bodyLabel.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.76)
-        bodyLabel.maximumNumberOfLines = 3
+        bodyLabel.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.78)
+        bodyLabel.maximumNumberOfLines = 0
+        bodyLabel.preferredMaxLayoutWidth = textMaxWidth
         bodyLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         bodyLabel.translatesAutoresizingMaskIntoConstraints = false
 
         let textStack = NSStackView(views: [titleLabel, bodyLabel])
         textStack.orientation = .vertical
         textStack.alignment = .leading
-        textStack.spacing = 2.5
+        textStack.spacing = 3
         textStack.translatesAutoresizingMaskIntoConstraints = false
 
         addSubview(iconBadge)
@@ -69,7 +370,7 @@ private final class WelcomeTipCardView: NSView {
             textStack.leadingAnchor.constraint(equalTo: iconBadge.trailingAnchor, constant: 11),
             textStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             textStack.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            textStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -10)
+            textStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -11)
         ])
     }
 
@@ -78,7 +379,7 @@ private final class WelcomeTipCardView: NSView {
     }
 }
 
-/// Sleek hover-aware pill button used for live quick-actions and primary CTA inside the welcome HUD.
+/// Sleek hover-aware pill button used for primary CTA inside the welcome HUD.
 private final class WelcomePillButton: NSButton {
     enum Style {
         case secondary
@@ -88,6 +389,8 @@ private final class WelcomePillButton: NSButton {
     private let buttonStyle: Style
     private var isHovered = false { didSet { updateAppearance() } }
     private var trackingAreaRef: NSTrackingArea?
+
+    override var mouseDownCanMoveWindow: Bool { false }
 
     init(style: Style, target: AnyObject?, action: Selector?) {
         self.buttonStyle = style
@@ -101,8 +404,8 @@ private final class WelcomePillButton: NSButton {
         imageHugsTitle = true
         lineBreakMode = .byTruncatingTail
         setButtonType(.momentaryChange)
-        layer?.cornerRadius = (style == .primary) ? 10 : 9
-        font = .systemFont(ofSize: style == .primary ? 13 : 12, weight: .semibold)
+        layer?.cornerRadius = (style == .primary) ? 10.5 : 9
+        font = .systemFont(ofSize: style == .primary ? 13.5 : 12, weight: .semibold)
         updateAppearance()
     }
 
@@ -112,7 +415,7 @@ private final class WelcomePillButton: NSButton {
 
     override var intrinsicContentSize: NSSize {
         let base = super.intrinsicContentSize
-        let h: CGFloat = (buttonStyle == .primary) ? 36 : 32
+        let h: CGFloat = (buttonStyle == .primary) ? 38 : 32
         return NSSize(width: base.width + 20, height: max(h, base.height + 8))
     }
 
@@ -126,13 +429,13 @@ private final class WelcomePillButton: NSButton {
         attributedTitle = NSAttributedString(
             string: text,
             attributes: [
-                .font: font ?? NSFont.systemFont(ofSize: 12.5, weight: .semibold),
+                .font: font ?? NSFont.systemFont(ofSize: 13, weight: .semibold),
                 .foregroundColor: color,
                 .paragraphStyle: paragraph
             ]
         )
         if let symbolName, let img = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) {
-            let cfg = NSImage.SymbolConfiguration(pointSize: buttonStyle == .primary ? 12.5 : 11.5, weight: .semibold)
+            let cfg = NSImage.SymbolConfiguration(pointSize: buttonStyle == .primary ? 13 : 11.5, weight: .semibold)
             image = img.withSymbolConfiguration(cfg) ?? img
             contentTintColor = color
         } else {
@@ -206,10 +509,16 @@ private final class WelcomeGuidePanel: NSPanel {
 }
 
 /// First-launch & on-demand Quick Guide floating HUD controller.
-/// Teaches right-click companion/settings switching, Solo & Duo (`搭档模式`) switching
-/// with live interactive controls, and everyday petting/drag/festive desk interactions.
+/// Guides users through:
+/// 1. Solo (`单只陪伴`) vs Duo (`搭档模式`) selection with live desktop preview
+/// 2. Live companion picker(s) (1 picker in Solo, Left + Right pickers in Duo)
+/// 3. Right-click dress-up accessories & everyday gesture tips
 final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
     static let shared = WelcomeGuideWindowController()
+
+    private static let panelWidth: CGFloat = 432
+    private static let horizontalMargin: CGFloat = 18
+    private static let innerContentWidth: CGFloat = panelWidth - horizontalMargin * 2
 
     private static let featuredCoats: [CatCoatTheme] = [
         .silverShaded,
@@ -220,7 +529,8 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         .chinchillaYige,
         .munchkinDobby,
         .goldenDatou,
-        .ragdollTagore
+        .ragdollTagore,
+        .blueWhiteGougou
     ]
     private static let classicCoats: [CatCoatTheme] = [
         .classicBlack,
@@ -233,12 +543,31 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
     private var settings: CatSettings = .shared
     private var onChanged: (() -> Void)?
 
+    // Header
     private var titleLabel: NSTextField?
     private var subtitleLabel: NSTextField?
-    private var cards: [WelcomeTipCardView] = []
-    private var duoToggleButton: WelcomePillButton?
-    private var switchCatButton: WelcomePillButton?
+
+    // Step 1 — Mode selector
+    private var step1Label: NSTextField?
+    private var soloOptionCard: WelcomeModeOptionCard?
+    private var duoOptionCard: WelcomeModeOptionCard?
+
+    // Step 2 — Cat picker(s)
+    private var step2Label: NSTextField?
+    private var primarySlotLabel: NSTextField?
+    private var primaryPickerButton: WelcomeCompanionPickerButton?
+    private var partnerDividerRow: NSView?
+    private var partnerRow: NSView?
+    private var partnerSlotLabel: NSTextField?
+    private var partnerPickerButton: WelcomeCompanionPickerButton?
+
+    // Step 3 — Accessories tip & gesture footnote
+    private var accessoriesTipCard: WelcomeTipCardView?
+    private var gestureFootnoteLabel: NSTextField?
+
+    // Primary CTA
     private var startButton: WelcomePillButton?
+
     private var isAnimatingOut = false
 
     var isVisible: Bool { panel?.isVisible ?? false }
@@ -258,6 +587,7 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
 
         let win = ensurePanel()
         refreshCopy()
+        resizePanelToFitContent(animated: false)
         positionOnActiveScreen(win, avoidingFrame: avoidingFrame)
         win.alphaValue = 0.0
         win.makeKeyAndOrderFront(nil)
@@ -276,6 +606,7 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
     func refreshLanguage() {
         guard panel != nil else { return }
         refreshCopy()
+        resizePanelToFitContent(animated: panel?.isVisible == true)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -287,9 +618,9 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
             return existing
         }
 
-        let panelSize = NSSize(width: 408, height: 434)
+        let initialSize = NSSize(width: Self.panelWidth, height: 456)
         let win = WelcomeGuidePanel(
-            contentRect: NSRect(origin: .zero, size: panelSize),
+            contentRect: NSRect(origin: .zero, size: initialSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -307,7 +638,7 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
             self?.dismissPanel(markShown: true, notifyChanged: false)
         }
 
-        let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: panelSize))
+        let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: initialSize))
         effect.material = .hudWindow
         effect.blendingMode = .behindWindow
         effect.state = .active
@@ -319,7 +650,7 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         effect.layer?.borderColor = NSColor(calibratedWhite: 1.0, alpha: 0.16).cgColor
         win.contentView = effect
 
-        // Playful paw + sparkle hero badge
+        // 1. Header: playful paw + sparkle hero badge, title/subtitle, close button
         let badgeContainer = NSView()
         badgeContainer.translatesAutoresizingMaskIntoConstraints = false
         badgeContainer.wantsLayer = true
@@ -353,10 +684,12 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         title.maximumNumberOfLines = 1
         title.translatesAutoresizingMaskIntoConstraints = false
 
+        let headerTextMaxWidth = Self.panelWidth - 18 - 42 - 12 - 8 - 22 - 14
         let subtitle = NSTextField(wrappingLabelWithString: "")
         subtitle.font = .systemFont(ofSize: 12, weight: .regular)
         subtitle.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.74)
         subtitle.maximumNumberOfLines = 2
+        subtitle.preferredMaxLayoutWidth = headerTextMaxWidth
         subtitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         subtitle.translatesAutoresizingMaskIntoConstraints = false
 
@@ -376,58 +709,112 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         closeButton.layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: 0.08).cgColor
         closeButton.translatesAutoresizingMaskIntoConstraints = false
 
-        // 3 translucent tip cards
-        let card1 = WelcomeTipCardView(
-            symbolName: "cursorarrow.click.2",
-            tintColor: NSColor(calibratedRed: 0.44, green: 0.89, blue: 0.67, alpha: 1.0)
-        )
-        let card2 = WelcomeTipCardView(
-            symbolName: "person.2.fill",
-            tintColor: NSColor(calibratedRed: 0.97, green: 0.79, blue: 0.36, alpha: 1.0)
-        )
-        let card3 = WelcomeTipCardView(
-            symbolName: "hand.tap.fill",
-            tintColor: NSColor(calibratedRed: 1.0, green: 0.56, blue: 0.62, alpha: 1.0)
-        )
-        cards = [card1, card2, card3]
-
-        let cardsStack = NSStackView(views: cards)
-        cardsStack.orientation = .vertical
-        cardsStack.alignment = .leading
-        cardsStack.spacing = 9
-        cardsStack.translatesAutoresizingMaskIntoConstraints = false
-        for card in cards {
-            card.widthAnchor.constraint(equalTo: cardsStack.widthAnchor).isActive = true
+        // 2. Step 1: Companion Mode (1 Companion vs 2 Companions / 搭档模式)
+        let step1 = makeSectionLabel()
+        let soloCard = WelcomeModeOptionCard(symbolName: "pawprint.fill")
+        soloCard.onSelect = { [weak self] in
+            self?.selectMode(duo: false)
+        }
+        let duoCard = WelcomeModeOptionCard(symbolName: "person.2.fill")
+        duoCard.onSelect = { [weak self] in
+            self?.selectMode(duo: true)
         }
 
-        let divider = NSView()
-        divider.translatesAutoresizingMaskIntoConstraints = false
-        divider.wantsLayer = true
-        divider.layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: 0.11).cgColor
+        let modeRow = NSStackView(views: [soloCard, duoCard])
+        modeRow.orientation = .horizontal
+        modeRow.distribution = .fillEqually
+        modeRow.spacing = 10
+        modeRow.translatesAutoresizingMaskIntoConstraints = false
 
-        // Live interactive quick-action row + Primary CTA
-        let duoBtn = WelcomePillButton(style: .secondary, target: self, action: #selector(toggleDuoTapped))
-        let catBtn = WelcomePillButton(style: .secondary, target: self, action: #selector(switchCatTapped(_:)))
+        // 3. Step 2: Companion Picker Container (1 row in Solo, 2 rows in Duo)
+        let step2 = makeSectionLabel()
+
+        let pickerCard = NSView()
+        pickerCard.translatesAutoresizingMaskIntoConstraints = false
+        pickerCard.wantsLayer = true
+        pickerCard.layer?.cornerRadius = 12
+        pickerCard.layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: 0.075).cgColor
+        pickerCard.layer?.borderWidth = 1
+        pickerCard.layer?.borderColor = NSColor(calibratedWhite: 1.0, alpha: 0.11).cgColor
+
+        let primarySlot = makeSlotLabel()
+        let primaryPicker = WelcomeCompanionPickerButton(
+            pawTintColor: NSColor(calibratedRed: 0.80, green: 0.96, blue: 0.34, alpha: 1.0)
+        )
+        primaryPicker.onPress = { [weak self] sender in
+            self?.presentCoatMenu(forPartner: false, anchorView: sender)
+        }
+        let primaryRowView = makePickerRow(slotLabel: primarySlot, pickerButton: primaryPicker)
+
+        let innerDividerContainer = NSView()
+        innerDividerContainer.translatesAutoresizingMaskIntoConstraints = false
+        let innerDividerLine = NSView()
+        innerDividerLine.translatesAutoresizingMaskIntoConstraints = false
+        innerDividerLine.wantsLayer = true
+        innerDividerLine.layer?.backgroundColor = NSColor(calibratedWhite: 1.0, alpha: 0.10).cgColor
+        innerDividerContainer.addSubview(innerDividerLine)
+        NSLayoutConstraint.activate([
+            innerDividerContainer.widthAnchor.constraint(equalToConstant: Self.innerContentWidth),
+            innerDividerContainer.heightAnchor.constraint(equalToConstant: 1),
+            innerDividerLine.leadingAnchor.constraint(equalTo: innerDividerContainer.leadingAnchor, constant: 12),
+            innerDividerLine.trailingAnchor.constraint(equalTo: innerDividerContainer.trailingAnchor, constant: -12),
+            innerDividerLine.topAnchor.constraint(equalTo: innerDividerContainer.topAnchor),
+            innerDividerLine.bottomAnchor.constraint(equalTo: innerDividerContainer.bottomAnchor)
+        ])
+
+        let partnerSlot = makeSlotLabel()
+        let partnerPicker = WelcomeCompanionPickerButton(
+            pawTintColor: NSColor(calibratedRed: 0.98, green: 0.80, blue: 0.38, alpha: 1.0)
+        )
+        partnerPicker.onPress = { [weak self] sender in
+            self?.presentCoatMenu(forPartner: true, anchorView: sender)
+        }
+        let partnerRowView = makePickerRow(slotLabel: partnerSlot, pickerButton: partnerPicker)
+
+        let pickerStack = NSStackView(views: [primaryRowView, innerDividerContainer, partnerRowView])
+        pickerStack.orientation = .vertical
+        pickerStack.alignment = .leading
+        pickerStack.spacing = 0
+        pickerStack.detachesHiddenViews = true
+        pickerStack.translatesAutoresizingMaskIntoConstraints = false
+        pickerCard.addSubview(pickerStack)
+
+        // 4. Step 3: Right-click dress-up accessories card + subtle gesture footnote
+        let tipCardTextMaxWidth = Self.innerContentWidth - 12 - 32 - 11 - 12
+        let tipCard = WelcomeTipCardView(
+            symbolName: "tshirt.fill",
+            tintColor: NSColor(calibratedRed: 0.98, green: 0.80, blue: 0.38, alpha: 1.0),
+            textMaxWidth: tipCardTextMaxWidth
+        )
+
+        let footnote = NSTextField(wrappingLabelWithString: "")
+        footnote.font = .systemFont(ofSize: 11, weight: .regular)
+        footnote.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.56)
+        footnote.alignment = .center
+        footnote.maximumNumberOfLines = 2
+        footnote.preferredMaxLayoutWidth = Self.innerContentWidth
+        footnote.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        footnote.translatesAutoresizingMaskIntoConstraints = false
+
+        // 5. Primary CTA
         let startBtn = WelcomePillButton(style: .primary, target: self, action: #selector(startTapped))
         startBtn.keyEquivalent = "\r"
-
-        let quickRow = NSStackView(views: [duoBtn, catBtn])
-        quickRow.orientation = .horizontal
-        quickRow.distribution = .fillEqually
-        quickRow.spacing = 9
-        quickRow.translatesAutoresizingMaskIntoConstraints = false
 
         effect.addSubview(badgeContainer)
         effect.addSubview(headerTextStack)
         effect.addSubview(closeButton)
-        effect.addSubview(cardsStack)
-        effect.addSubview(divider)
-        effect.addSubview(quickRow)
+        effect.addSubview(step1)
+        effect.addSubview(modeRow)
+        effect.addSubview(step2)
+        effect.addSubview(pickerCard)
+        effect.addSubview(tipCard)
+        effect.addSubview(footnote)
         effect.addSubview(startBtn)
 
+        let m = Self.horizontalMargin
         NSLayoutConstraint.activate([
             badgeContainer.topAnchor.constraint(equalTo: effect.topAnchor, constant: 18),
-            badgeContainer.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 18),
+            badgeContainer.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
             badgeContainer.widthAnchor.constraint(equalToConstant: 42),
             badgeContainer.heightAnchor.constraint(equalToConstant: 42),
 
@@ -446,57 +833,179 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
             closeButton.widthAnchor.constraint(equalToConstant: 22),
             closeButton.heightAnchor.constraint(equalToConstant: 22),
 
-            cardsStack.topAnchor.constraint(equalTo: headerTextStack.bottomAnchor, constant: 14),
-            cardsStack.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 18),
-            cardsStack.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -18),
+            step1.topAnchor.constraint(equalTo: headerTextStack.bottomAnchor, constant: 15),
+            step1.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
+            step1.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -m),
 
-            divider.topAnchor.constraint(greaterThanOrEqualTo: cardsStack.bottomAnchor, constant: 12),
-            divider.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 18),
-            divider.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -18),
-            divider.heightAnchor.constraint(equalToConstant: 1),
+            modeRow.topAnchor.constraint(equalTo: step1.bottomAnchor, constant: 7),
+            modeRow.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
+            modeRow.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -m),
+            modeRow.heightAnchor.constraint(equalToConstant: 62),
 
-            quickRow.topAnchor.constraint(equalTo: divider.bottomAnchor, constant: 12),
-            quickRow.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 18),
-            quickRow.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -18),
-            quickRow.heightAnchor.constraint(equalToConstant: 32),
+            step2.topAnchor.constraint(equalTo: modeRow.bottomAnchor, constant: 14),
+            step2.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
+            step2.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -m),
 
-            startBtn.topAnchor.constraint(equalTo: quickRow.bottomAnchor, constant: 9),
-            startBtn.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: 18),
-            startBtn.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -18),
-            startBtn.heightAnchor.constraint(equalToConstant: 36),
+            pickerCard.topAnchor.constraint(equalTo: step2.bottomAnchor, constant: 7),
+            pickerCard.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
+            pickerCard.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -m),
+
+            pickerStack.topAnchor.constraint(equalTo: pickerCard.topAnchor),
+            pickerStack.bottomAnchor.constraint(equalTo: pickerCard.bottomAnchor),
+            pickerStack.leadingAnchor.constraint(equalTo: pickerCard.leadingAnchor),
+            pickerStack.trailingAnchor.constraint(equalTo: pickerCard.trailingAnchor),
+
+            tipCard.topAnchor.constraint(equalTo: pickerCard.bottomAnchor, constant: 14),
+            tipCard.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
+            tipCard.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -m),
+
+            footnote.topAnchor.constraint(equalTo: tipCard.bottomAnchor, constant: 11),
+            footnote.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
+            footnote.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -m),
+
+            startBtn.topAnchor.constraint(equalTo: footnote.bottomAnchor, constant: 13),
+            startBtn.leadingAnchor.constraint(equalTo: effect.leadingAnchor, constant: m),
+            startBtn.trailingAnchor.constraint(equalTo: effect.trailingAnchor, constant: -m),
+            startBtn.heightAnchor.constraint(equalToConstant: 38),
             startBtn.bottomAnchor.constraint(equalTo: effect.bottomAnchor, constant: -16)
         ])
 
         self.titleLabel = title
         self.subtitleLabel = subtitle
-        self.duoToggleButton = duoBtn
-        self.switchCatButton = catBtn
+        self.step1Label = step1
+        self.soloOptionCard = soloCard
+        self.duoOptionCard = duoCard
+        self.step2Label = step2
+        self.primarySlotLabel = primarySlot
+        self.primaryPickerButton = primaryPicker
+        self.partnerDividerRow = innerDividerContainer
+        self.partnerRow = partnerRowView
+        self.partnerSlotLabel = partnerSlot
+        self.partnerPickerButton = partnerPicker
+        self.accessoriesTipCard = tipCard
+        self.gestureFootnoteLabel = footnote
         self.startButton = startBtn
         self.panel = win
         return win
     }
 
+    private func makeSectionLabel() -> NSTextField {
+        let label = NSTextField(labelWithString: "")
+        label.font = .systemFont(ofSize: 11.5, weight: .semibold)
+        label.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.68)
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.translatesAutoresizingMaskIntoConstraints = false
+        return label
+    }
+
+    private func makeSlotLabel() -> NSTextField {
+        let label = NSTextField(labelWithString: "")
+        label.font = .systemFont(ofSize: 12.5, weight: .medium)
+        label.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.86)
+        label.lineBreakMode = .byTruncatingTail
+        label.maximumNumberOfLines = 1
+        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        return label
+    }
+
+    private func makePickerRow(
+        slotLabel: NSTextField,
+        pickerButton: WelcomeCompanionPickerButton
+    ) -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(slotLabel)
+        row.addSubview(pickerButton)
+
+        NSLayoutConstraint.activate([
+            row.widthAnchor.constraint(equalToConstant: Self.innerContentWidth),
+            row.heightAnchor.constraint(equalToConstant: 44),
+
+            slotLabel.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 12),
+            slotLabel.trailingAnchor.constraint(lessThanOrEqualTo: pickerButton.leadingAnchor, constant: -10),
+            slotLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+
+            pickerButton.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -10),
+            pickerButton.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            pickerButton.widthAnchor.constraint(equalToConstant: 216)
+        ])
+        return row
+    }
+
     private func refreshCopy() {
+        let isDuo = settings.duoMode
+
+        // Header
         titleLabel?.stringValue = L10n.welcomeGuideTitle
         subtitleLabel?.stringValue = L10n.welcomeGuideSubtitle
 
-        let pairs: [(String, String)] = [
-            (L10n.welcomeCard1Title, L10n.welcomeCard1Body),
-            (L10n.welcomeCard2Title, L10n.welcomeCard2Body),
-            (L10n.welcomeCard3Title, L10n.welcomeCard3Body)
-        ]
-        for (idx, pair) in pairs.enumerated() where idx < cards.count {
-            cards[idx].titleLabel.stringValue = pair.0
-            cards[idx].bodyLabel.stringValue = pair.1
+        // Step 1
+        step1Label?.stringValue = L10n.welcomeStep1ModeLabel
+        soloOptionCard?.titleLabel.stringValue = L10n.welcomeModeSoloTitle
+        soloOptionCard?.descLabel.stringValue = L10n.welcomeModeSoloDesc
+        soloOptionCard?.isSelected = !isDuo
+
+        duoOptionCard?.titleLabel.stringValue = L10n.welcomeModeDuoTitle
+        duoOptionCard?.descLabel.stringValue = L10n.welcomeModeDuoDesc
+        duoOptionCard?.isSelected = isDuo
+
+        // Step 2
+        step2Label?.stringValue = L10n.welcomeStep2PickLabel
+        primarySlotLabel?.stringValue = isDuo
+            ? L10n.welcomeDuoLeftSlotLabel
+            : L10n.welcomeSoloCatSlotLabel
+        primaryPickerButton?.setCatTitle(L10n.buddyName(settings.coatTheme))
+
+        partnerDividerRow?.isHidden = !isDuo
+        partnerRow?.isHidden = !isDuo
+        partnerSlotLabel?.stringValue = L10n.welcomeDuoRightSlotLabel
+        partnerPickerButton?.setCatTitle(L10n.buddyName(settings.partnerCoatTheme))
+
+        // Step 3
+        accessoriesTipCard?.titleLabel.stringValue = L10n.welcomeAccessoriesTipTitle
+        accessoriesTipCard?.bodyLabel.stringValue = L10n.welcomeAccessoriesTipBody
+        gestureFootnoteLabel?.stringValue = L10n.welcomeGestureFootnote
+
+        // Primary CTA
+        startButton?.setStyledTitle(L10n.welcomeActionStart, symbolName: "sparkles")
+    }
+
+    private func resizePanelToFitContent(animated: Bool) {
+        guard let win = panel, let contentView = win.contentView else { return }
+        contentView.layoutSubtreeIfNeeded()
+        let fittedHeight = ceil(max(430, contentView.fittingSize.height))
+        let targetSize = NSSize(width: Self.panelWidth, height: fittedHeight)
+
+        var frame = win.frame
+        if abs(frame.size.width - targetSize.width) < 0.5 && abs(frame.size.height - targetSize.height) < 0.5 {
+            return
         }
 
-        if settings.duoMode {
-            duoToggleButton?.setStyledTitle(L10n.welcomeActionSwitchToSolo, symbolName: "person.fill")
-        } else {
-            duoToggleButton?.setStyledTitle(L10n.welcomeActionSwitchToDuo, symbolName: "person.2.fill")
+        // Anchor the top edge while resizing smoothly between Solo and Duo heights
+        let oldMaxY = frame.maxY
+        frame.size = targetSize
+        frame.origin.y = oldMaxY - targetSize.height
+
+        if let visible = (win.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame {
+            if frame.minY < visible.minY + 12 {
+                frame.origin.y = visible.minY + 12
+            }
+            if frame.maxY > visible.maxY - 12 {
+                frame.origin.y = visible.maxY - targetSize.height - 12
+            }
         }
-        switchCatButton?.setStyledTitle(L10n.welcomeActionSwitchCat, symbolName: "pawprint.fill")
-        startButton?.setStyledTitle(L10n.welcomeActionStart, symbolName: "sparkles")
+
+        if animated && win.isVisible {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.16
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                win.animator().setFrame(frame, display: true)
+            }
+        } else {
+            win.setFrame(frame, display: true)
+        }
     }
 
     private func positionOnActiveScreen(_ win: NSPanel, avoidingFrame: NSRect?) {
@@ -551,46 +1060,62 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         })
     }
 
-    @objc private func toggleDuoTapped() {
-        settings.duoMode.toggle()
+    private func selectMode(duo: Bool) {
+        settings.duoMode = duo
         refreshCopy()
+        resizePanelToFitContent(animated: true)
         onChanged?()
     }
 
-    @objc private func switchCatTapped(_ sender: NSButton) {
+    private func presentCoatMenu(forPartner: Bool, anchorView: NSView) {
         let menu = NSMenu()
+        menu.minimumWidth = max(216, anchorView.bounds.width)
+        let selectedCoat = forPartner ? settings.partnerCoatTheme : settings.coatTheme
+        let action = forPartner ? #selector(selectPartnerCoat(_:)) : #selector(selectPrimaryCoat(_:))
+
         for coat in Self.featuredCoats {
             let item = NSMenuItem(
                 title: L10n.buddyName(coat),
-                action: #selector(selectQuickGuideCoat(_:)),
+                action: action,
                 keyEquivalent: ""
             )
             item.target = self
             item.representedObject = coat.rawValue
-            item.state = (settings.coatTheme == coat) ? .on : .off
+            item.state = (selectedCoat == coat) ? .on : .off
             menu.addItem(item)
         }
         menu.addItem(.separator())
         for coat in Self.classicCoats {
             let item = NSMenuItem(
                 title: L10n.buddyName(coat),
-                action: #selector(selectQuickGuideCoat(_:)),
+                action: action,
                 keyEquivalent: ""
             )
             item.target = self
             item.representedObject = coat.rawValue
-            item.state = (settings.coatTheme == coat) ? .on : .off
+            item.state = (selectedCoat == coat) ? .on : .off
             menu.addItem(item)
         }
-        let anchor = NSPoint(x: 0, y: sender.bounds.height + 4)
-        menu.popUp(positioning: nil, at: anchor, in: sender)
+
+        let anchor = NSPoint(x: 0, y: -4)
+        menu.popUp(positioning: nil, at: anchor, in: anchorView)
     }
 
-    @objc private func selectQuickGuideCoat(_ sender: NSMenuItem) {
+    @objc private func selectPrimaryCoat(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let coat = CatCoatTheme(rawValue: raw) else { return }
         settings.coatTheme = coat
         settings.eyeTheme = coat.defaultEyeTheme
+        primaryPickerButton?.setCatTitle(L10n.buddyName(coat))
+        onChanged?()
+    }
+
+    @objc private func selectPartnerCoat(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let coat = CatCoatTheme(rawValue: raw) else { return }
+        settings.partnerCoatTheme = coat
+        settings.partnerEyeTheme = coat.defaultEyeTheme
+        partnerPickerButton?.setCatTitle(L10n.buddyName(coat))
         onChanged?()
     }
 

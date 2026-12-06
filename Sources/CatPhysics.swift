@@ -38,6 +38,7 @@ enum CatCoatTheme: String, CaseIterable {
     case munchkinDobby = "munchkinDobby"
     case goldenDatou = "goldenDatou"
     case ragdollTagore = "ragdollTagore"
+    case blueWhiteGougou = "blueWhiteGougou"
 
     static func saved(_ raw: String) -> Self {
         switch raw {
@@ -60,8 +61,9 @@ enum CatCoatTheme: String, CaseIterable {
         case .orangeWhite:    return .warmAmber
         case .chinchillaYige: return .yigeEmerald
         case .munchkinDobby:  return .dobbySeafoam
-        case .goldenDatou:    return .datouLakeGreen
-        case .ragdollTagore:  return .tagoreOceanBlue
+        case .goldenDatou:     return .datouLakeGreen
+        case .ragdollTagore:   return .tagoreOceanBlue
+        case .blueWhiteGougou: return .gougouGoldenAmber
         }
     }
 
@@ -84,6 +86,7 @@ enum EyeColorTheme: String, CaseIterable {
     case dobbySeafoam = "dobbySeafoam"
     case datouLakeGreen = "datouLakeGreen"
     case tagoreOceanBlue = "tagoreOceanBlue"
+    case gougouGoldenAmber = "gougouGoldenAmber"
 
     static func saved(_ raw: String, fallback: Self = .emeraldSilver) -> Self {
         switch raw {
@@ -109,10 +112,11 @@ enum EyeColorTheme: String, CaseIterable {
         case .warmAmber:       return NSColor(calibratedRed: 0.98, green: 0.76, blue: 0.22, alpha: 1.0)
         case .iceCyan:         return NSColor(calibratedRed: 0.45, green: 0.92, blue: 0.96, alpha: 1.0)
         case .referenceHazel:  return NSColor(calibratedRed: 218.0/255, green: 178.0/255, blue: 87.0/255, alpha: 1)
-        case .yigeEmerald:     return NSColor(calibratedRed: 95.0/255, green: 163.0/255, blue: 135.0/255, alpha: 1.0) // #5FA387
+        case .yigeEmerald:     return NSColor(srgbRed: 0.59, green: 0.87, blue: 0.77, alpha: 1.0) // #97DEC5
         case .dobbySeafoam:    return NSColor(calibratedRed: 111.0/255, green: 161.0/255, blue: 147.0/255, alpha: 1.0) // #6FA193
-        case .datouLakeGreen:  return NSColor(calibratedRed: 94.0/255, green: 143.0/255, blue: 128.0/255, alpha: 1.0) // #5E8F80
-        case .tagoreOceanBlue: return NSColor(calibratedRed: 53.0/255, green: 114.0/255, blue: 166.0/255, alpha: 1.0) // #3572A6
+        case .datouLakeGreen:    return NSColor(calibratedRed: 94.0/255, green: 143.0/255, blue: 128.0/255, alpha: 1.0) // #5E8F80
+        case .tagoreOceanBlue:   return NSColor(calibratedRed: 53.0/255, green: 114.0/255, blue: 166.0/255, alpha: 1.0) // #3572A6
+        case .gougouGoldenAmber: return NSColor(srgbRed: 0.925, green: 0.659, blue: 0.180, alpha: 1.0) // #ECA82E
         }
     }
 
@@ -128,10 +132,11 @@ enum EyeColorTheme: String, CaseIterable {
         case .warmAmber:       return NSColor(calibratedRed: 0.98, green: 0.74, blue: 0.20, alpha: 0.85)
         case .iceCyan:         return NSColor(calibratedRed: 0.42, green: 0.90, blue: 0.98, alpha: 0.85)
         case .referenceHazel:  return NSColor(calibratedRed: 218.0/255, green: 178.0/255, blue: 87.0/255, alpha: 0.85)
-        case .yigeEmerald:     return NSColor(calibratedRed: 143.0/255, green: 209.0/255, blue: 181.0/255, alpha: 0.85) // #8FD1B5
+        case .yigeEmerald:     return NSColor(srgbRed: 0.76, green: 0.95, blue: 0.88, alpha: 1.0) // #C2F2E0
         case .dobbySeafoam:    return NSColor(calibratedRed: 158.0/255, green: 200.0/255, blue: 186.0/255, alpha: 0.85) // #9EC8BA
-        case .datouLakeGreen:  return NSColor(calibratedRed: 139.0/255, green: 186.0/255, blue: 169.0/255, alpha: 0.85) // #8BBAA9
-        case .tagoreOceanBlue: return NSColor(calibratedRed: 99.0/255, green: 164.0/255, blue: 212.0/255, alpha: 0.85) // #63A4D4
+        case .datouLakeGreen:    return NSColor(calibratedRed: 139.0/255, green: 186.0/255, blue: 169.0/255, alpha: 0.85) // #8BBAA9
+        case .tagoreOceanBlue:   return NSColor(calibratedRed: 99.0/255, green: 164.0/255, blue: 212.0/255, alpha: 0.85) // #63A4D4
+        case .gougouGoldenAmber: return NSColor(srgbRed: 1.0, green: 0.820, blue: 0.400, alpha: 1.0) // #FFD166
         }
     }
 }
@@ -1003,7 +1008,8 @@ final class CatPhysics {
         case .silverShaded, .silverWuhua, .exoticMimi, .orangeWhite,
              .chinchillaYige, .goldenDatou, .ragdollTagore:
             return true
-        case .tabbyMittens, .tabbyNaonao, .munchkinDobby, .siamese, .shorthair, .classicBlack:
+        case .tabbyMittens, .tabbyNaonao, .munchkinDobby, .siamese, .shorthair, .classicBlack,
+             .blueWhiteGougou:
             return false
         }
     }
@@ -1097,6 +1103,15 @@ final class CatPhysics {
                 || giftPounceTimer > 0.01
             if !isStartled {
                 return max(0.045, baseClosure)
+            }
+        } else if assignedCoat == .blueWhiteGougou {
+            let isStartled = scruffDrag.value > 0.15
+                || angerIntensity.value > 0.25
+                || dizzyIntensity.value > 0.15
+                || giftPounceTimer > 0.01
+            if !isStartled && sleepiness < 0.85 {
+                let slyFloor = 0.145 * (1.0 - min(1.0, max(0.0, huntIntensity.value) * 0.90))
+                return max(slyFloor, baseClosure)
             }
         }
         return baseClosure
