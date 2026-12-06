@@ -570,6 +570,17 @@ enum L10n {
                 fr: "Gougou · Bleu et Blanc",
                 de: "Gougou · Blau-Weiß"
             )
+        case .devonRex:
+            return t(
+                en: "Dandan · Devon Rex",
+                zhHans: "淡淡 · 德文卷毛",
+                zhHant: "淡淡 · 德文捲毛",
+                ja: "ダンダン · デボンレックス",
+                ko: "단단 · 데본 렉스",
+                es: "Dandan · Devon Rex",
+                fr: "Dandan · Devon Rex",
+                de: "Dandan · Devon Rex"
+            )
         }
     }
 
@@ -751,6 +762,17 @@ enum L10n {
                 es: "Oro Cobre",
                 fr: "Or Cuivré",
                 de: "Kupfergold"
+            )
+        case .devonOliveAmber:
+            return t(
+                en: "Olive Amber",
+                zhHans: "橄榄琥珀",
+                zhHant: "橄欖琥珀",
+                ja: "オリーブアンバー",
+                ko: "올리브 앰버",
+                es: "Ámbar Oliva",
+                fr: "Ambre Olive",
+                de: "Oliv-Bernstein"
             )
         }
     }

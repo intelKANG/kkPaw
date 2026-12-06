@@ -39,6 +39,7 @@ enum CatCoatTheme: String, CaseIterable {
     case goldenDatou = "goldenDatou"
     case ragdollTagore = "ragdollTagore"
     case blueWhiteGougou = "blueWhiteGougou"
+    case devonRex = "devonRex"
 
     static func saved(_ raw: String) -> Self {
         switch raw {
@@ -64,6 +65,7 @@ enum CatCoatTheme: String, CaseIterable {
         case .goldenDatou:     return .datouLakeGreen
         case .ragdollTagore:   return .tagoreOceanBlue
         case .blueWhiteGougou: return .gougouGoldenAmber
+        case .devonRex:        return .devonOliveAmber
         }
     }
 
@@ -87,6 +89,7 @@ enum EyeColorTheme: String, CaseIterable {
     case datouLakeGreen = "datouLakeGreen"
     case tagoreOceanBlue = "tagoreOceanBlue"
     case gougouGoldenAmber = "gougouGoldenAmber"
+    case devonOliveAmber = "devonOliveAmber"
 
     static func saved(_ raw: String, fallback: Self = .emeraldSilver) -> Self {
         switch raw {
@@ -117,6 +120,7 @@ enum EyeColorTheme: String, CaseIterable {
         case .datouLakeGreen:    return NSColor(calibratedRed: 94.0/255, green: 143.0/255, blue: 128.0/255, alpha: 1.0) // #5E8F80
         case .tagoreOceanBlue:   return NSColor(calibratedRed: 53.0/255, green: 114.0/255, blue: 166.0/255, alpha: 1.0) // #3572A6
         case .gougouGoldenAmber: return NSColor(srgbRed: 0.925, green: 0.659, blue: 0.180, alpha: 1.0) // #ECA82E
+        case .devonOliveAmber:   return NSColor(srgbRed: 0.769, green: 0.604, blue: 0.227, alpha: 1.0) // #C49A3A
         }
     }
 
@@ -137,6 +141,7 @@ enum EyeColorTheme: String, CaseIterable {
         case .datouLakeGreen:    return NSColor(calibratedRed: 139.0/255, green: 186.0/255, blue: 169.0/255, alpha: 0.85) // #8BBAA9
         case .tagoreOceanBlue:   return NSColor(calibratedRed: 99.0/255, green: 164.0/255, blue: 212.0/255, alpha: 0.85) // #63A4D4
         case .gougouGoldenAmber: return NSColor(srgbRed: 1.0, green: 0.820, blue: 0.400, alpha: 1.0) // #FFD166
+        case .devonOliveAmber:   return NSColor(srgbRed: 0.871, green: 0.753, blue: 0.329, alpha: 1.0) // #DEC054
         }
     }
 }
@@ -994,7 +999,6 @@ final class CatPhysics {
     private var snackMunchSparklesSpawned = false
     private var noseSnowflakeShook = false
     private var giftPoppedChimePlayed = false
-    private var lastBellCollarChimeTime: CFTimeInterval = 0
     private var bellySparkleCooldown: CGFloat = 0
     private var autonomousSoloPlayCooldown: CGFloat = CGFloat.random(in: 45.0...85.0)
     private var lastSpontaneousMilkeeKind: SoloPlayKind = .bellyUpCute
@@ -1009,7 +1013,7 @@ final class CatPhysics {
              .chinchillaYige, .goldenDatou, .ragdollTagore:
             return true
         case .tabbyMittens, .tabbyNaonao, .munchkinDobby, .siamese, .shorthair, .classicBlack,
-             .blueWhiteGougou:
+             .blueWhiteGougou, .devonRex:
             return false
         }
     }
@@ -1112,6 +1116,15 @@ final class CatPhysics {
             if !isStartled && sleepiness < 0.85 {
                 let slyFloor = 0.145 * (1.0 - min(1.0, max(0.0, huntIntensity.value) * 0.90))
                 return max(slyFloor, baseClosure)
+            }
+        } else if assignedCoat == .devonRex {
+            let isStartled = scruffDrag.value > 0.15
+                || angerIntensity.value > 0.25
+                || dizzyIntensity.value > 0.15
+                || giftPounceTimer > 0.01
+            if !isStartled && sleepiness < 0.85 {
+                let pixieFloor = 0.052 * (1.0 - min(1.0, max(0.0, huntIntensity.value) * 0.80))
+                return max(pixieFloor, baseClosure)
             }
         }
         return baseClosure
@@ -1685,18 +1698,8 @@ final class CatPhysics {
 
         let energy = min(delta / 26.0, 0.35)
         if isHead {
-            let prevHeadIntensity = petHeadIntensity
             petHeadIntensity = min(1.0, petHeadIntensity + energy + 0.08)
             petBodyIntensity = max(petBodyIntensity, petHeadIntensity * 0.6)
-            let activeAccessory = (duoRole == .solo && !hasExplicitAssignedAccessory)
-                ? CatSettings.shared.accessory
-                : assignedAccessory
-            if activeAccessory == .hollyBellCollar,
-               prevHeadIntensity < 0.55 && petHeadIntensity >= 0.55,
-               now - lastBellCollarChimeTime >= 3.0 {
-                lastBellCollarChimeTime = now
-                KeySoundEngine.shared.playHolidayChime(.bellTap)
-            }
         } else {
             petBodyIntensity = min(1.0, petBodyIntensity + energy + 0.07)
         }

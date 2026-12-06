@@ -12,7 +12,7 @@ struct CoatMark {
 enum CoatPatterns {
     static let shorthair: [CoatMark] = [
         CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xF2EEE4, alpha: 1, points: [
-            CGPoint(x: 36, y: -16), CGPoint(x: 35.82665, y: -9.62889), CGPoint(x: 35.30827, y: -3.31913), CGPoint(x: 34.44985, y: 2.8685), CGPoint(x: 33.25966, y: 8.87442), CGPoint(x: 31.74917, y: 14.64079), CGPoint(x: 29.93291, y: 20.11207), CGPoint(x: 27.82838, y: 25.23556), CGPoint(x: 25.45584, y: 29.96194), CGPoint(x: 22.83816, y: 34.24568), CGPoint(x: 20.00053, y: 38.04552), CGPoint(x: 16.97028, y: 41.32488), CGPoint(x: 13.7766, y: 44.05217), CGPoint(x: 10.45025, y: 46.20112), CGPoint(x: 7.02325, y: 47.75104), CGPoint(x: 3.52862, y: 48.68701), CGPoint(x: 0, y: 49), CGPoint(x: -3.52862, y: 48.68701), CGPoint(x: -7.02325, y: 47.75104), CGPoint(x: -10.45025, y: 46.20112), CGPoint(x: -13.7766, y: 44.05217), CGPoint(x: -16.97028, y: 41.32488), CGPoint(x: -20.00053, y: 38.04552), CGPoint(x: -22.83816, y: 34.24568), CGPoint(x: -25.45584, y: 29.96194), CGPoint(x: -27.82838, y: 25.23556), CGPoint(x: -29.93291, y: 20.11207), CGPoint(x: -31.74917, y: 14.64079), CGPoint(x: -33.25966, y: 8.87442), CGPoint(x: -34.44985, y: 2.8685), CGPoint(x: -35.30827, y: -3.31913), CGPoint(x: -35.82665, y: -9.62889), CGPoint(x: -36, y: -16), CGPoint(x: -35.82665, y: -22.37111), CGPoint(x: -35.30827, y: -28.68087), CGPoint(x: -34.44985, y: -34.8685), CGPoint(x: -33.25966, y: -40.87442), CGPoint(x: -31.74917, y: -46.64079), CGPoint(x: -29.93291, y: -52.11207), CGPoint(x: -27.82838, y: -57.23556), CGPoint(x: -25.45584, y: -61.96194), CGPoint(x: -22.83816, y: -66.24568), CGPoint(x: -20.00053, y: -70.04552), CGPoint(x: -16.97028, y: -73.32488), CGPoint(x: -13.7766, y: -76.05217), CGPoint(x: -10.45025, y: -78.20112), CGPoint(x: -7.02325, y: -79.75104), CGPoint(x: -3.52862, y: -80.68701), CGPoint(x: 0, y: -81), CGPoint(x: 3.52862, y: -80.68701), CGPoint(x: 7.02325, y: -79.75104), CGPoint(x: 10.45025, y: -78.20112), CGPoint(x: 13.7766, y: -76.05217), CGPoint(x: 16.97028, y: -73.32488), CGPoint(x: 20.00053, y: -70.04552), CGPoint(x: 22.83816, y: -66.24568), CGPoint(x: 25.45584, y: -61.96194), CGPoint(x: 27.82838, y: -57.23556), CGPoint(x: 29.93291, y: -52.11207), CGPoint(x: 31.74917, y: -46.64079), CGPoint(x: 33.25966, y: -40.87442), CGPoint(x: 34.44985, y: -34.8685), CGPoint(x: 35.30827, y: -28.68087), CGPoint(x: 35.82665, y: -22.37111)]),
+            CGPoint(x: 36, y: -16), CGPoint(x: 35.82665, y: -9.62889), CGPoint(x: 35.30827, y: -3.31913), CGPoint(x: 34.44985, y: 2.8685), CGPoint(x: 33.25966, y: 8.87442), CGPoint(x: 31.74917, y: 14.64079), CGPoint(x: 29.93291, y: 20.11207), CGPoint(x: 27.82838, y: 25.23556), CGPoint(x: 25.45584, y: 29.96194), CGPoint(x: 22.83816, y: 34.24568), CGPoint(x: 20.00053, y: 38.04552), CGPoint(x: 16.97028, y: 41.32488), CGPoint(x: 13.7766, y: 44.05217), CGPoint(x: 10.45025, y: 46.20112), CGPoint(x: 7.02325, y: 47.75104), CGPoint(x: 3.52862, y: 48.68701), CGPoint(x: 0, y: 49), CGPoint(x: -3.52862, y: 48.68701), CGPoint(x: -7.02325, y: 47.75104), CGPoint(x: -10.45025, y: 46.20112), CGPoint(x: -13.7766, y: 44.05217), CGPoint(x: -16.97028, y: 41.32488), CGPoint(x: -20.00053, y: 38.04552), CGPoint(x: -22.83816, y: 34.24568), CGPoint(x: -25.45584, y: 29.96194), CGPoint(x: -27.82838, y: 25.23556), CGPoint(x: -29.93291, y: 20.11207), CGPoint(x: -31.74917, y: 14.64079), CGPoint(x: -33.25966, y: 8.87442), CGPoint(x: -34.44985, y: 2.8685), CGPoint(x: -35.30827, y: -3.31913), CGPoint(x: -35.82665, y: -9.62889), CGPoint(x: -36, y: -16), CGPoint(x: -35.5, y: -24.5), CGPoint(x: -33.5, y: -33.5), CGPoint(x: -29, y: -42), CGPoint(x: -24, y: -49), CGPoint(x: -18, y: -54), CGPoint(x: -9.5, y: -57.2), CGPoint(x: 0, y: -58), CGPoint(x: 9.5, y: -57.2), CGPoint(x: 18, y: -54), CGPoint(x: 24, y: -49), CGPoint(x: 29, y: -42), CGPoint(x: 33.5, y: -33.5), CGPoint(x: 35.5, y: -24.5)]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.5, rgb: 0x363536, alpha: 0.75, points: [
             CGPoint(x: -49, y: -41), CGPoint(x: -47.53125, y: -41.32812), CGPoint(x: -46.125, y: -41.5625), CGPoint(x: -44.78125, y: -41.70312), CGPoint(x: -43.5, y: -41.75), CGPoint(x: -42.28125, y: -41.70312), CGPoint(x: -41.125, y: -41.5625), CGPoint(x: -40.03125, y: -41.32812), CGPoint(x: -39, y: -41), CGPoint(x: -38.03125, y: -40.57812), CGPoint(x: -37.125, y: -40.0625), CGPoint(x: -36.28125, y: -39.45312), CGPoint(x: -35.5, y: -38.75), CGPoint(x: -34.78125, y: -37.95312), CGPoint(x: -34.125, y: -37.0625), CGPoint(x: -33.53125, y: -36.07812), CGPoint(x: -33, y: -35)]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.2, rgb: 0x363536, alpha: 0.75, points: [
@@ -130,12 +130,12 @@ enum CoatPatterns {
     static let tabbyMittens: [CoatMark] = [
         // Subtle compact white chest locket tucked neatly BELOW a dark tabby collar band (never merging into a long beard!)
         CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xF6F5F0, alpha: 0.96, points: [
-            CGPoint(x: -2, y: -56), CGPoint(x: 11, y: -54), CGPoint(x: 15, y: -46), CGPoint(x: 11, y: -37),
-            CGPoint(x: 0, y: -34), CGPoint(x: -12, y: -37), CGPoint(x: -17, y: -45), CGPoint(x: -13, y: -53)
+            CGPoint(x: -2, y: -54), CGPoint(x: 11, y: -52), CGPoint(x: 15, y: -44), CGPoint(x: 11, y: -35.5),
+            CGPoint(x: 0, y: -33), CGPoint(x: -12, y: -35.5), CGPoint(x: -17, y: -43), CGPoint(x: -13, y: -51)
         ]),
         // Dark tabby collar band cleanly separating the white chin from the chest locket (photo 1 & 3!)
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.4, rgb: 0x1D1C1A, alpha: 0.88, points: [
-            CGPoint(x: -24, y: -63), CGPoint(x: -12, y: -59), CGPoint(x: 0, y: -58), CGPoint(x: 12, y: -59), CGPoint(x: 24, y: -63)
+            CGPoint(x: -24, y: -60.0), CGPoint(x: -12, y: -56.5), CGPoint(x: 0, y: -55.5), CGPoint(x: 12, y: -56.5), CGPoint(x: 24, y: -60.0)
         ]),
         // Rich charcoal-black mackerel tabby stripes along slim torso & shoulders
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.6, rgb: 0x1D1C1A, alpha: 0.86, points: [
@@ -405,11 +405,11 @@ enum CoatPatterns {
             CGPoint(x: 7, y: 31), CGPoint(x: 0, y: 33), CGPoint(x: -7, y: 31), CGPoint(x: -14, y: 18),
             CGPoint(x: -17, y: -4), CGPoint(x: -15, y: -24)
         ]),
-        // Big continuous snow-white bib (0xFAF9F5) flowing from chin across chest (x: -24...+24, y: -68...-22) — NO dark collar!
+        // Big continuous snow-white bib (0xFAF9F5) anchored below chin seam (x: -22...+22, y: -56...-21.5) — NO dark collar!
         CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xFAF9F5, alpha: 0.98, points: [
-            CGPoint(x: 0, y: -68), CGPoint(x: 14, y: -66), CGPoint(x: 23, y: -58), CGPoint(x: 24, y: -44),
-            CGPoint(x: 20, y: -31), CGPoint(x: 11, y: -23), CGPoint(x: 0, y: -21.5), CGPoint(x: -11, y: -23),
-            CGPoint(x: -20, y: -31), CGPoint(x: -24, y: -44), CGPoint(x: -23, y: -58), CGPoint(x: -14, y: -66)
+            CGPoint(x: 0, y: -56), CGPoint(x: 13, y: -54), CGPoint(x: 20, y: -45), CGPoint(x: 22, y: -33),
+            CGPoint(x: 11, y: -23), CGPoint(x: 0, y: -21.5), CGPoint(x: -11, y: -23), CGPoint(x: -22, y: -33),
+            CGPoint(x: -20, y: -45), CGPoint(x: -13, y: -54)
         ]),
         // Dark charcoal mackerel stripes (0x1E1A16) along shoulders & flanks outside the big white bib
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.5, rgb: 0x1E1A16, alpha: 0.86, points: [
@@ -514,93 +514,93 @@ enum CoatPatterns {
     ]
 
     static let munchkinDobby: [CoatMark] = [
-        // Snow-white chest bib & belly (#F7F6F2)
-        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xF7F6F2, alpha: 0.98, points: [
-            CGPoint(x: 0, y: -76), CGPoint(x: 18, y: -71), CGPoint(x: 29, y: -56), CGPoint(x: 33, y: -34),
-            CGPoint(x: 31, y: -10), CGPoint(x: 25, y: 14), CGPoint(x: 15, y: 31), CGPoint(x: 0, y: 36),
-            CGPoint(x: -15, y: 31), CGPoint(x: -25, y: 14), CGPoint(x: -31, y: -10), CGPoint(x: -33, y: -34),
-            CGPoint(x: -29, y: -56), CGPoint(x: -18, y: -71)
+        // Snow-white chest bib & belly (#F9F8F5) strictly anchored at neck/collar seam y = -63
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xF9F8F5, alpha: 0.98, points: [
+            CGPoint(x: 0, y: -63), CGPoint(x: 15, y: -60), CGPoint(x: 25, y: -49), CGPoint(x: 30, y: -32),
+            CGPoint(x: 29, y: -10), CGPoint(x: 24, y: 14), CGPoint(x: 14, y: 31), CGPoint(x: 0, y: 36),
+            CGPoint(x: -14, y: 31), CGPoint(x: -24, y: 14), CGPoint(x: -29, y: -10), CGPoint(x: -30, y: -32),
+            CGPoint(x: -25, y: -49), CGPoint(x: -15, y: -60)
         ]),
-        // Soft pewter-silver upper shoulder coat transition (#B8B5AE -> #ACA69D)
-        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xACA69D, alpha: 0.45, points: [
-            CGPoint(x: -54, y: -58), CGPoint(x: -32, y: -62), CGPoint(x: -28, y: -26), CGPoint(x: -52, y: -18)
+        // Pale frosted silver-cream upper shoulder coat transition (#CCC5B9)
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xCCC5B9, alpha: 0.28, points: [
+            CGPoint(x: -54, y: -48), CGPoint(x: -32, y: -50), CGPoint(x: -28, y: -26), CGPoint(x: -52, y: -18)
         ]),
-        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xACA69D, alpha: 0.45, points: [
-            CGPoint(x: 54, y: -58), CGPoint(x: 32, y: -62), CGPoint(x: 28, y: -26), CGPoint(x: 52, y: -18)
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xCCC5B9, alpha: 0.28, points: [
+            CGPoint(x: 54, y: -48), CGPoint(x: 32, y: -50), CGPoint(x: 28, y: -26), CGPoint(x: 52, y: -18)
         ]),
-        // Soft smoky-brown flank stripes (#524D47) & upper arm ring accents (#4E463E)
-        CoatMark(head: false, skull: false, clipToBib: false, width: 3.4, rgb: 0x524D47, alpha: 0.72, points: [
+        // Soft frosted silver-taupe flank bars (#847D74 / #7E766D)
+        CoatMark(head: false, skull: false, clipToBib: false, width: 3.4, rgb: 0x847D74, alpha: 0.56, points: [
             CGPoint(x: -52, y: -44), CGPoint(x: -43, y: -45), CGPoint(x: -35, y: -41)
         ]),
-        CoatMark(head: false, skull: false, clipToBib: false, width: 3.2, rgb: 0x4E463E, alpha: 0.70, points: [
+        CoatMark(head: false, skull: false, clipToBib: false, width: 3.2, rgb: 0x7E766D, alpha: 0.58, points: [
             CGPoint(x: -53, y: -26), CGPoint(x: -44, y: -27), CGPoint(x: -36, y: -23)
         ]),
-        CoatMark(head: false, skull: false, clipToBib: false, width: 2.8, rgb: 0x524D47, alpha: 0.64, points: [
+        CoatMark(head: false, skull: false, clipToBib: false, width: 2.8, rgb: 0x847D74, alpha: 0.50, points: [
             CGPoint(x: -49, y: -10), CGPoint(x: -41, y: -11), CGPoint(x: -34, y: -8)
         ]),
-        CoatMark(head: false, skull: false, clipToBib: false, width: 3.4, rgb: 0x524D47, alpha: 0.72, points: [
+        CoatMark(head: false, skull: false, clipToBib: false, width: 3.4, rgb: 0x847D74, alpha: 0.56, points: [
             CGPoint(x: 52, y: -44), CGPoint(x: 43, y: -45), CGPoint(x: 35, y: -41)
         ]),
-        CoatMark(head: false, skull: false, clipToBib: false, width: 3.2, rgb: 0x4E463E, alpha: 0.70, points: [
+        CoatMark(head: false, skull: false, clipToBib: false, width: 3.2, rgb: 0x7E766D, alpha: 0.58, points: [
             CGPoint(x: 53, y: -26), CGPoint(x: 44, y: -27), CGPoint(x: 36, y: -23)
         ]),
-        CoatMark(head: false, skull: false, clipToBib: false, width: 2.8, rgb: 0x524D47, alpha: 0.64, points: [
+        CoatMark(head: false, skull: false, clipToBib: false, width: 2.8, rgb: 0x847D74, alpha: 0.50, points: [
             CGPoint(x: 49, y: -10), CGPoint(x: 41, y: -11), CGPoint(x: 34, y: -8)
         ]),
-        // Pewter-silver upper crown & cheek base wash (#B8B5AE -> #ACA69D)
-        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xACA69D, alpha: 0.42, points: [
+        // Pale frosted silver-cream upper crown & cheek base wash (#D2CBC0)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xD2CBC0, alpha: 0.24, points: [
             CGPoint(x: 0, y: -35), CGPoint(x: 24, y: -31), CGPoint(x: 39, y: -15), CGPoint(x: 41, y: 6),
             CGPoint(x: 26, y: 12), CGPoint(x: 0, y: 9), CGPoint(x: -26, y: 12), CGPoint(x: -41, y: 6),
             CGPoint(x: -39, y: -15), CGPoint(x: -24, y: -31)
         ]),
-        // Ivory spectacle highlights framing both eyes (#F0EEE8)
-        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xF0EEE8, alpha: 0.86, points: [
+        // Bright ivory spectacle highlights framing both eyes (#F7F5F0)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xF7F5F0, alpha: 0.88, points: [
             CGPoint(x: -17.5, y: -12.0), CGPoint(x: -9.5, y: -9.8), CGPoint(x: -7.5, y: -1.5),
             CGPoint(x: -11.5, y: 5.6), CGPoint(x: -21.5, y: 5.8), CGPoint(x: -27.2, y: -1.0),
             CGPoint(x: -25.2, y: -9.2)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xF0EEE8, alpha: 0.86, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xF7F5F0, alpha: 0.88, points: [
             CGPoint(x: 17.5, y: -12.0), CGPoint(x: 9.5, y: -9.8), CGPoint(x: 7.5, y: -1.5),
             CGPoint(x: 11.5, y: 5.6), CGPoint(x: 21.5, y: 5.8), CGPoint(x: 27.2, y: -1.0),
             CGPoint(x: 25.2, y: -9.2)
         ]),
-        // Warm sandy-apricot nose bridge (#CBB9A1)
-        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xCBB9A1, alpha: 0.66, points: [
+        // Soft creamy nose bridge (#DDD0BE)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xDDD0BE, alpha: 0.48, points: [
             CGPoint(x: 0, y: -10.5), CGPoint(x: 5.2, y: -5.0), CGPoint(x: 5.8, y: 3.5),
             CGPoint(x: 3.6, y: 8.6), CGPoint(x: -3.6, y: 8.6), CGPoint(x: -5.8, y: 3.5),
             CGPoint(x: -5.2, y: -5.0)
         ]),
-        // 5-stroke #45423E forehead 'M'
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.5, rgb: 0x45423E, alpha: 0.88, points: [
+        // Soft mushroom silver-taupe 5-stroke forehead 'M' (#7A736B)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.5, rgb: 0x7A736B, alpha: 0.68, points: [
             CGPoint(x: 0, y: -33), CGPoint(x: 0, y: -23.5), CGPoint(x: 0, y: -14.5)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.5, rgb: 0x45423E, alpha: 0.88, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.5, rgb: 0x7A736B, alpha: 0.68, points: [
             CGPoint(x: -8.8, y: -32), CGPoint(x: -8.0, y: -23.0), CGPoint(x: -6.2, y: -14.0), CGPoint(x: -11.5, y: -10.2)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.5, rgb: 0x45423E, alpha: 0.88, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.5, rgb: 0x7A736B, alpha: 0.68, points: [
             CGPoint(x: 8.8, y: -32), CGPoint(x: 8.0, y: -23.0), CGPoint(x: 6.2, y: -14.0), CGPoint(x: 11.5, y: -10.2)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.3, rgb: 0x45423E, alpha: 0.84, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.3, rgb: 0x7A736B, alpha: 0.62, points: [
             CGPoint(x: -18.2, y: -29), CGPoint(x: -16.8, y: -21.0), CGPoint(x: -14.8, y: -13.6)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.3, rgb: 0x45423E, alpha: 0.84, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.3, rgb: 0x7A736B, alpha: 0.62, points: [
             CGPoint(x: 18.2, y: -29), CGPoint(x: 16.8, y: -21.0), CGPoint(x: 14.8, y: -13.6)
         ]),
-        // Soft smoky-brown cheek tabby flicks (#524D47)
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.4, rgb: 0x524D47, alpha: 0.74, points: [
+        // Soft frosted cheek tabby flicks (#857E75)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.4, rgb: 0x857E75, alpha: 0.58, points: [
             CGPoint(x: -27.5, y: 0.5), CGPoint(x: -34.5, y: 2.8), CGPoint(x: -41.0, y: 4.5)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.1, rgb: 0x524D47, alpha: 0.68, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.1, rgb: 0x857E75, alpha: 0.52, points: [
             CGPoint(x: -26.0, y: 9.2), CGPoint(x: -33.0, y: 11.5), CGPoint(x: -39.5, y: 13.0)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.4, rgb: 0x524D47, alpha: 0.74, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.4, rgb: 0x857E75, alpha: 0.58, points: [
             CGPoint(x: 27.5, y: 0.5), CGPoint(x: 34.5, y: 2.8), CGPoint(x: 41.0, y: 4.5)
         ]),
-        CoatMark(head: true, skull: false, clipToBib: false, width: 2.1, rgb: 0x524D47, alpha: 0.68, points: [
+        CoatMark(head: true, skull: false, clipToBib: false, width: 2.1, rgb: 0x857E75, alpha: 0.52, points: [
             CGPoint(x: 26.0, y: 9.2), CGPoint(x: 33.0, y: 11.5), CGPoint(x: 39.5, y: 13.0)
         ]),
-        // Snow-white muzzle pads & chin (#F7F6F2)
-        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xF7F6F2, alpha: 0.98, points: [
+        // Bright snow-white muzzle pads & chin (#F9F8F5)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xF9F8F5, alpha: 0.98, points: [
             CGPoint(x: 0, y: 7.2), CGPoint(x: -11.5, y: 9.2), CGPoint(x: -20.5, y: 15.2),
             CGPoint(x: -22.0, y: 23.0), CGPoint(x: -15.0, y: 31.0), CGPoint(x: 0, y: 34.5),
             CGPoint(x: 15.0, y: 31.0), CGPoint(x: 22.0, y: 23.0), CGPoint(x: 20.5, y: 15.2),
@@ -609,22 +609,22 @@ enum CoatPatterns {
     ]
 
     static let goldenDatou: [CoatMark] = [
-        // Plush vanilla-cream chest & round belly (#F6EFE2 -> #FBF8F1)
+        // Plush vanilla-cream chest & round belly (#F6EFE2 -> #FBF8F1) trimmed cleanly below jowls
         CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xF6EFE2, alpha: 0.96, points: [
-            CGPoint(x: 0, y: -74), CGPoint(x: 22, y: -70), CGPoint(x: 38, y: -56), CGPoint(x: 46, y: -36),
+            CGPoint(x: 0, y: -63), CGPoint(x: 20, y: -60), CGPoint(x: 36, y: -48), CGPoint(x: 46, y: -34),
             CGPoint(x: 46, y: -14), CGPoint(x: 40, y: 8), CGPoint(x: 28, y: 26), CGPoint(x: 13, y: 36),
             CGPoint(x: 0, y: 39), CGPoint(x: -13, y: 36), CGPoint(x: -28, y: 26), CGPoint(x: -40, y: 8),
-            CGPoint(x: -46, y: -14), CGPoint(x: -46, y: -36), CGPoint(x: -38, y: -56), CGPoint(x: -22, y: -70)
+            CGPoint(x: -46, y: -14), CGPoint(x: -46, y: -34), CGPoint(x: -36, y: -48), CGPoint(x: -20, y: -60)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xFBF8F1, alpha: 0.94, points: [
-            CGPoint(x: 0, y: -64), CGPoint(x: 16, y: -58), CGPoint(x: 28, y: -42), CGPoint(x: 32, y: -18),
+            CGPoint(x: 0, y: -60), CGPoint(x: 16, y: -56), CGPoint(x: 28, y: -42), CGPoint(x: 32, y: -18),
             CGPoint(x: 26, y: 8), CGPoint(x: 14, y: 26), CGPoint(x: 0, y: 31), CGPoint(x: -14, y: 26),
-            CGPoint(x: -26, y: 8), CGPoint(x: -32, y: -18), CGPoint(x: -28, y: -42), CGPoint(x: -16, y: -58)
+            CGPoint(x: -26, y: 8), CGPoint(x: -32, y: -18), CGPoint(x: -28, y: -42), CGPoint(x: -16, y: -56)
         ]),
         // Warm toasted apricot-honey chest collar halo (#E7BF8E)
         CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xE7BF8E, alpha: 0.36, points: [
-            CGPoint(x: 0, y: -68), CGPoint(x: 28, y: -62), CGPoint(x: 40, y: -48), CGPoint(x: 34, y: -36),
-            CGPoint(x: 0, y: -32), CGPoint(x: -34, y: -36), CGPoint(x: -40, y: -48), CGPoint(x: -28, y: -62)
+            CGPoint(x: 0, y: -61), CGPoint(x: 26, y: -57), CGPoint(x: 38, y: -46), CGPoint(x: 34, y: -36),
+            CGPoint(x: 0, y: -32), CGPoint(x: -34, y: -36), CGPoint(x: -38, y: -46), CGPoint(x: -26, y: -57)
         ]),
         // Soft diffused golden-tipped outer flank shading (#8D7050, NO harsh tabby stripes!)
         CoatMark(head: false, skull: false, clipToBib: false, width: 6.2, rgb: 0x8D7050, alpha: 0.24, points: [
@@ -709,21 +709,21 @@ enum CoatPatterns {
 
     static let blueWhiteGougou: [CoatMark] = [
         // Torso viewer-left (x < 0): high left collar (y = -76..-26) stays snow-white;
-        // slate-blue hip/flank patch (#5C626B) sits strictly on lower left flank (x: -24..-47, y: -26..+11)
-        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x5C626B, alpha: 0.98, points: [
+        // rich British charcoal-slate hip/flank patch (#424750) sits strictly on lower left flank (x: -24..-47, y: -26..+11)
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x424750, alpha: 0.98, points: [
             CGPoint(x: -56, y: -25), CGPoint(x: -42, y: -26), CGPoint(x: -32, y: -23.5),
             CGPoint(x: -25.5, y: -17), CGPoint(x: -24, y: -8), CGPoint(x: -25.5, y: 2),
             CGPoint(x: -29, y: 10), CGPoint(x: -36, y: 15), CGPoint(x: -56, y: 15)
         ]),
-        // Deeper British slate outer rim accent along lower viewer-left flank (#484E57, x: -36..-47, y: -16..+11)
-        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x484E57, alpha: 0.78, points: [
+        // Deeper British charcoal-slate outer rim accent along lower viewer-left flank (#323740, x: -36..-47, y: -16..+11)
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x323740, alpha: 0.78, points: [
             CGPoint(x: -56, y: -16), CGPoint(x: -44, y: -16), CGPoint(x: -38, y: -11),
             CGPoint(x: -36, y: -2), CGPoint(x: -37.5, y: 7), CGPoint(x: -42, y: 15),
             CGPoint(x: -56, y: 15)
         ]),
-        // Torso viewer-right (x > 0): continuous British slate-blue dorsal/shoulder cape (#5C626B)
+        // Torso viewer-right (x > 0): continuous British charcoal-slate dorsal/shoulder cape (#424750)
         // from high right shoulder (y = -66) down outer ribcage/hip with two soft inward lobes (x ≈ +18 at y = -32 & -10)
-        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x5C626B, alpha: 0.98, points: [
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x424750, alpha: 0.98, points: [
             CGPoint(x: 56, y: -68), CGPoint(x: 36, y: -66), CGPoint(x: 27, y: -60),
             CGPoint(x: 23.5, y: -50), CGPoint(x: 22.5, y: -42), CGPoint(x: 19.2, y: -36),
             CGPoint(x: 18.0, y: -32), CGPoint(x: 19.5, y: -27), CGPoint(x: 23.0, y: -21),
@@ -731,23 +731,23 @@ enum CoatPatterns {
             CGPoint(x: 23.5, y: 3), CGPoint(x: 27.5, y: 11), CGPoint(x: 34, y: 15),
             CGPoint(x: 56, y: 15)
         ]),
-        // Deeper British slate outer lower flank depth on viewer-right (#484E57, x: +35..+47, y: -20..+11)
-        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x484E57, alpha: 0.78, points: [
+        // Deeper British charcoal-slate outer lower flank depth on viewer-right (#323740, x: +35..+47, y: -20..+11)
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0x323740, alpha: 0.78, points: [
             CGPoint(x: 56, y: -20), CGPoint(x: 44, y: -20), CGPoint(x: 37.5, y: -14),
             CGPoint(x: 35.2, y: -5), CGPoint(x: 36.5, y: 5), CGPoint(x: 41, y: 15),
             CGPoint(x: 56, y: 15)
         ]),
-        // Solid British slate-blue skull & cheek hood (#5C626B, skull-locked so crown/ear roots never show white)
+        // Solid British charcoal-slate skull & cheek hood (#424750, skull-locked so crown/ear roots never show white)
         // Asymmetrical lower cheek edge: y = +17.5 on viewer-left, y = +19.5 on viewer-right
-        CoatMark(head: true, skull: true, clipToBib: false, width: 0, rgb: 0x5C626B, alpha: 0.98, points: [
+        CoatMark(head: true, skull: true, clipToBib: false, width: 0, rgb: 0x424750, alpha: 0.98, points: [
             CGPoint(x: -64, y: -64), CGPoint(x: 0, y: -64), CGPoint(x: 64, y: -64),
             CGPoint(x: 64, y: -20), CGPoint(x: 64, y: 19.5), CGPoint(x: 44.0, y: 19.5),
             CGPoint(x: 32.0, y: 19.5), CGPoint(x: 16.2, y: 18.8), CGPoint(x: 0, y: 18.5),
             CGPoint(x: -17.8, y: 18.0), CGPoint(x: -33.5, y: 17.6), CGPoint(x: -44.5, y: 17.5),
             CGPoint(x: -64, y: 17.5), CGPoint(x: -64, y: -20)
         ]),
-        // Soft plush velvet upper brow sheen (#6E7580, ZERO tabby M-stripes!)
-        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0x6E7580, alpha: 0.32, points: [
+        // Soft plush velvet upper brow sheen (#535964, ZERO tabby M-stripes!)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0x535964, alpha: 0.25, points: [
             CGPoint(x: 0, y: -29.0), CGPoint(x: 15.0, y: -27.5), CGPoint(x: 26.5, y: -22.5),
             CGPoint(x: 28.5, y: -16.8), CGPoint(x: 19.0, y: -14.2), CGPoint(x: 0, y: -13.5),
             CGPoint(x: -19.0, y: -14.2), CGPoint(x: -28.5, y: -16.8), CGPoint(x: -26.5, y: -22.5),
@@ -766,6 +766,53 @@ enum CoatPatterns {
         ]),
     ]
 
+    static let devonRex: [CoatMark] = [
+        // Subtle rosy-pink kitten skin throat glow (#EBCACA, x: -14..+14, y: -58..-40); ZERO dark torso patches
+        CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xEBCACA, alpha: 0.32, points: [
+            CGPoint(x: 0, y: -58), CGPoint(x: 7, y: -56.8), CGPoint(x: 12.1, y: -53.5),
+            CGPoint(x: 14, y: -49), CGPoint(x: 12.1, y: -44.5), CGPoint(x: 7, y: -41.2),
+            CGPoint(x: 0, y: -40), CGPoint(x: -7, y: -41.2), CGPoint(x: -12.1, y: -44.5),
+            CGPoint(x: -14, y: -49), CGPoint(x: -12.1, y: -53.5), CGPoint(x: -7, y: -56.8)
+        ]),
+        // Viewer-left skull-locked crown top backing (#4E3624) so crown top has zero white seam;
+        // stops at x = -3.5 to preserve center crown white parting blaze (x: -3.2..+2.6)
+        CoatMark(head: true, skull: true, clipToBib: false, width: 0, rgb: 0x4E3624, alpha: 0.96, points: [
+            CGPoint(x: -3.5, y: -42.0), CGPoint(x: -24.5, y: -42.0), CGPoint(x: -24.5, y: -19.5),
+            CGPoint(x: -21.0, y: -16.8), CGPoint(x: -14.0, y: -16.0), CGPoint(x: -7.5, y: -16.8),
+            CGPoint(x: -3.5, y: -20.5)
+        ]),
+        // Viewer-left small chocolate-espresso crown bean patch (#4E3624, x: -3.2..-23.5, y: -26.4..-14.5)
+        // Stops >11pt above left eye so viewer-left brow, eye rim, and cheek stay 100% ivory-white
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0x4E3624, alpha: 0.96, points: [
+            CGPoint(x: -3.2, y: -26.4), CGPoint(x: -9.5, y: -26.4), CGPoint(x: -17.5, y: -25.4),
+            CGPoint(x: -23.5, y: -22.2), CGPoint(x: -22.4, y: -17.4), CGPoint(x: -17.8, y: -15.0),
+            CGPoint(x: -11.5, y: -14.5), CGPoint(x: -6.2, y: -15.8), CGPoint(x: -3.4, y: -19.5)
+        ]),
+        // Viewer-right skull-locked temple backing (#4E3624, x: +8..+44, y: -38..+9.5)
+        CoatMark(head: true, skull: true, clipToBib: false, width: 0, rgb: 0x4E3624, alpha: 0.96, points: [
+            CGPoint(x: 8.0, y: -38.0), CGPoint(x: 44.0, y: -38.0), CGPoint(x: 44.0, y: 9.5),
+            CGPoint(x: 24.5, y: 9.5), CGPoint(x: 21.0, y: 4.5), CGPoint(x: 15.0, y: -4.0),
+            CGPoint(x: 10.5, y: -16.0), CGPoint(x: 8.0, y: -26.0)
+        ]),
+        // Viewer-right "monocle" patch (#4E3624): sweeps from right crown (+2.6, -26.4) -> (+26, -26.4)
+        // down right temple (+38, -14), wrapping right eye (+10.2..+40.4 at y = -2.0) onto cheekbone to y = +11.8
+        // keeping x >= +19.5 below y = +4.0 so white right whisker pad (x <= 14.6) stays pure white
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0x4E3624, alpha: 0.97, points: [
+            CGPoint(x: 2.6, y: -26.4), CGPoint(x: 14.5, y: -26.4), CGPoint(x: 26.0, y: -26.4),
+            CGPoint(x: 33.5, y: -21.5), CGPoint(x: 38.0, y: -14.0), CGPoint(x: 40.4, y: -2.0),
+            CGPoint(x: 39.5, y: 5.5), CGPoint(x: 35.5, y: 10.2), CGPoint(x: 28.5, y: 11.8),
+            CGPoint(x: 22.5, y: 11.2), CGPoint(x: 19.5, y: 8.2), CGPoint(x: 19.5, y: 4.0),
+            CGPoint(x: 14.2, y: 2.2), CGPoint(x: 10.2, y: -2.0), CGPoint(x: 10.4, y: -7.8),
+            CGPoint(x: 8.2, y: -13.5), CGPoint(x: 4.4, y: -19.2)
+        ]),
+        // Deeper periocular core around viewer-right eye (#3B2618, x: +13..+33, y: -9.5..+6.5)
+        CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0x3B2618, alpha: 0.85, points: [
+            CGPoint(x: 13.0, y: -2.0), CGPoint(x: 15.5, y: -7.5), CGPoint(x: 22.5, y: -9.5),
+            CGPoint(x: 29.8, y: -7.2), CGPoint(x: 33.0, y: -1.5), CGPoint(x: 31.8, y: 3.8),
+            CGPoint(x: 26.8, y: 6.5), CGPoint(x: 20.2, y: 5.6), CGPoint(x: 16.5, y: 2.6)
+        ]),
+    ]
+
     static func marks(for coat: CatCoatTheme) -> [CoatMark] {
         switch coat {
         case .silverWuhua: return silverWuhua
@@ -780,6 +827,7 @@ enum CoatPatterns {
         case .goldenDatou: return goldenDatou
         case .ragdollTagore: return ragdollTagore
         case .blueWhiteGougou: return blueWhiteGougou
+        case .devonRex: return devonRex
         default: return []
         }
     }

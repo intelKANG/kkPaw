@@ -530,7 +530,8 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         .munchkinDobby,
         .goldenDatou,
         .ragdollTagore,
-        .blueWhiteGougou
+        .blueWhiteGougou,
+        .devonRex
     ]
     private static let classicCoats: [CatCoatTheme] = [
         .classicBlack,

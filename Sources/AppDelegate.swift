@@ -884,7 +884,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .munchkinDobby,
             .goldenDatou,
             .ragdollTagore,
-            .blueWhiteGougou
+            .blueWhiteGougou,
+            .devonRex
         ]
         let classicCoats: [CatCoatTheme] = [.classicBlack, .siamese, .shorthair, .orangeWhite]
 
@@ -917,6 +918,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .datouLakeGreen,
             .tagoreOceanBlue,
             .gougouGoldenAmber,
+            .devonOliveAmber,
             .neonChartreuse,
             .siameseBlue
         ]
