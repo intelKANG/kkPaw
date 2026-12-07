@@ -105,6 +105,120 @@ enum LaunchAtLoginManager {
     }
 }
 
+private final class VolumePreviewSlider: NSSlider {
+    var onTrackingEnded: (() -> Void)?
+
+    override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+        onTrackingEnded?()
+    }
+}
+
+private final class SoundVolumeMenuSliderView: NSView {
+    private let muteButton = NSButton()
+    private let slider = VolumePreviewSlider()
+    private let percentLabel = NSTextField(labelWithString: "")
+    private var lastNonZeroVolume: Double
+    var presetItems: [NSMenuItem] = []
+    var onChange: ((Double) -> Void)?
+    var onCommit: ((Double) -> Void)?
+
+    init(initialVolume: Double) {
+        let clamped = min(1.0, max(0.0, initialVolume))
+        self.lastNonZeroVolume = clamped > 0.01 ? clamped : CatSettings.defaultSoundVolume
+        super.init(frame: NSRect(x: 0, y: 0, width: 216, height: 30))
+        autoresizingMask = [.width]
+
+        muteButton.frame = NSRect(x: 16, y: 5, width: 20, height: 20)
+        muteButton.isBordered = false
+        muteButton.imagePosition = .imageOnly
+        muteButton.imageScaling = .scaleProportionallyDown
+        muteButton.contentTintColor = .secondaryLabelColor
+        muteButton.target = self
+        muteButton.action = #selector(toggleMuteClicked)
+        addSubview(muteButton)
+
+        slider.frame = NSRect(x: 40, y: 5, width: bounds.width - 86, height: 20)
+        slider.autoresizingMask = [.width]
+        slider.minValue = 0.0
+        slider.maxValue = 1.0
+        slider.doubleValue = clamped
+        slider.isContinuous = true
+        slider.controlSize = .small
+        slider.target = self
+        slider.action = #selector(sliderChanged)
+        slider.onTrackingEnded = { [weak self] in
+            guard let self else { return }
+            let quantized = self.quantizedVolume(self.slider.doubleValue)
+            self.updateUI(for: quantized)
+            self.onCommit?(quantized)
+        }
+        addSubview(slider)
+
+        percentLabel.frame = NSRect(x: bounds.width - 44, y: 7, width: 34, height: 16)
+        percentLabel.autoresizingMask = [.minXMargin]
+        percentLabel.alignment = .right
+        percentLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        percentLabel.textColor = .secondaryLabelColor
+        addSubview(percentLabel)
+
+        updateUI(for: clamped)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func quantizedVolume(_ raw: Double) -> Double {
+        let pct = Int((min(1.0, max(0.0, raw)) * 100.0).rounded())
+        return Double(pct) / 100.0
+    }
+
+    private func updateUI(for volume: Double) {
+        let pct = Int((volume * 100.0).rounded())
+        if volume > 0.01 {
+            lastNonZeroVolume = volume
+        }
+        slider.doubleValue = volume
+        percentLabel.stringValue = "\(pct)%"
+
+        let symbolName: String
+        if pct == 0 {
+            symbolName = "speaker.slash.fill"
+        } else if pct < 40 {
+            symbolName = "speaker.wave.1.fill"
+        } else if pct < 80 {
+            symbolName = "speaker.wave.2.fill"
+        } else {
+            symbolName = "speaker.wave.3.fill"
+        }
+        if let icon = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) {
+            icon.isTemplate = true
+            muteButton.image = icon
+        }
+
+        for item in presetItems {
+            if let preset = (item.representedObject as? NSNumber)?.doubleValue {
+                item.state = (abs(volume - preset) < 0.02) ? .on : .off
+            }
+        }
+    }
+
+    @objc private func sliderChanged() {
+        let vol = quantizedVolume(slider.doubleValue)
+        updateUI(for: vol)
+        onChange?(vol)
+    }
+
+    @objc private func toggleMuteClicked() {
+        let current = quantizedVolume(slider.doubleValue)
+        let next = (current > 0.01) ? 0.0 : lastNonZeroVolume
+        updateUI(for: next)
+        onCommit?(next)
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private enum RenderCadence: Equatable {
         case paused
@@ -1251,6 +1365,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         typingSoundParent.submenu = typingSoundSubmenu
         deskAndSoundMenu.addItem(typingSoundParent)
 
+        let soundVolumeSubmenu = NSMenu()
+        let sliderView = SoundVolumeMenuSliderView(initialVolume: settings.soundVolume)
+        let sliderItem = NSMenuItem()
+        sliderItem.view = sliderView
+        soundVolumeSubmenu.addItem(sliderItem)
+        soundVolumeSubmenu.addItem(.separator())
+
+        let volumeOptions: [(String, Double)] = [
+            ("100%", 1.00),
+            ("75%", 0.75),
+            ("50%", 0.50),
+            ("25%", 0.25),
+            (L10n.soundMute, 0.00)
+        ]
+        var volumePresetItems: [NSMenuItem] = []
+        for (label, value) in volumeOptions {
+            let item = NSMenuItem(
+                title: label,
+                action: #selector(selectSoundVolume(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = NSNumber(value: value)
+            item.state = (abs(settings.soundVolume - value) < 0.02) ? .on : .off
+            soundVolumeSubmenu.addItem(item)
+            volumePresetItems.append(item)
+        }
+        sliderView.presetItems = volumePresetItems
+        sliderView.onChange = { [weak self] vol in
+            self?.applySoundVolume(vol, playPreview: false)
+        }
+        sliderView.onCommit = { [weak self] vol in
+            self?.applySoundVolume(vol, playPreview: true)
+        }
+
+        let soundVolumeParent = NSMenuItem(title: L10n.soundVolume, action: nil, keyEquivalent: "")
+        soundVolumeParent.submenu = soundVolumeSubmenu
+        deskAndSoundMenu.addItem(soundVolumeParent)
+
         let marqueeMenu = NSMenu()
         let marqueeOffItem = NSMenuItem(title: L10n.off, action: #selector(disableKeyboardMarquee), keyEquivalent: "")
         marqueeOffItem.target = self
@@ -2266,6 +2419,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         CatSettings.shared.purrSoundEnabled.toggle()
         syncPurrAudio()
         wakeRenderLoopIfNeeded(forceActive: true)
+    }
+
+    private func applySoundVolume(_ rawValue: Double, playPreview: Bool) {
+        let clamped = min(1.0, max(0.0, rawValue))
+        CatSettings.shared.soundVolume = clamped
+        if clamped <= 0.001 {
+            KeySoundEngine.shared.resetAllKeys()
+            KeySoundEngine.shared.stopAll()
+        } else {
+            syncPurrAudio()
+            if playPreview {
+                playVolumePreviewSound()
+            }
+        }
+    }
+
+    private func playVolumePreviewSound() {
+        let settings = CatSettings.shared
+        guard settings.soundVolume > 0.001 else { return }
+        let profile = settings.keySoundProfile
+        if profile != .off {
+            KeySoundEngine.shared.playKeyDown(.f, profile: profile)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.055) {
+                KeySoundEngine.shared.playKeyUp(.f, profile: profile)
+            }
+        } else {
+            KeySoundEngine.shared.playHolidayChime(.bellTap, forcePlay: true)
+        }
+    }
+
+    @objc private func selectSoundVolume(_ sender: NSMenuItem) {
+        guard let value = (sender.representedObject as? NSNumber)?.doubleValue else { return }
+        applySoundVolume(value, playPreview: true)
     }
 
     @objc private func selectChristmasMode(_ sender: NSMenuItem) {

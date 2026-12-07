@@ -336,10 +336,22 @@ final class CatSettings {
     var keySoundProfile: KeySoundProfile {
         didSet { UserDefaults.standard.set(keySoundProfile.rawValue, forKey: "kkPaw.KeySoundProfile") }
     }
+    static let defaultSoundVolume: Double = 0.75
+
     var purrSoundEnabled: Bool {
         didSet {
             UserDefaults.standard.set(purrSoundEnabled, forKey: "kkPaw.PurrSoundEnabled")
             UserDefaults.standard.set(purrSoundEnabled, forKey: "kkPaw.PurrSound")
+        }
+    }
+    /// Master sound volume in `0.0 ... 1.0` (`0% ... 100%`).
+    var soundVolume: Double {
+        didSet {
+            let clamped = min(1.0, max(0.0, soundVolume))
+            if soundVolume != clamped {
+                soundVolume = clamped
+            }
+            UserDefaults.standard.set(soundVolume, forKey: "kkPaw.SoundVolume")
         }
     }
     var highFrameRate: Bool {
@@ -567,8 +579,20 @@ final class CatSettings {
         } else {
             purrSoundEnabled = true
         }
+        if let savedVolume = Self.readDouble(d, "SoundVolume") {
+            soundVolume = min(1.0, max(0.0, savedVolume))
+        } else {
+            soundVolume = Self.defaultSoundVolume
+        }
         highFrameRate = Self.readBool(d, "HighFPS", default: true)
-        autoHideFullscreen = Self.readBool(d, "AutoHideFullscreen", default: false)
+        let autoHideFsMigrationKey = "kkPaw.MigratedAutoHideFullscreenDefaultV1"
+        if !d.bool(forKey: autoHideFsMigrationKey) {
+            autoHideFullscreen = true
+            d.set(true, forKey: "kkPaw.AutoHideFullscreen")
+            d.set(true, forKey: autoHideFsMigrationKey)
+        } else {
+            autoHideFullscreen = Self.readBool(d, "AutoHideFullscreen", default: true)
+        }
         flipHorizontal = Self.readBool(d, "FlipHorizontal", default: false)
         language = AppLanguage.normalizedPreference(Self.readString(d, "Language") ?? "auto")
         lockPosition = Self.readBool(d, "LockPosition", default: false)

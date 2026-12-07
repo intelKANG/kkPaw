@@ -5391,11 +5391,11 @@ enum CatRenderer {
         let crownCtrlW: CGFloat
         let crownBaseY: CGFloat
         let baseCheekY: CGFloat
-        let neckPinchX: CGFloat
-        let baseNeckCtrlY: CGFloat
+        let neckIndent: CGFloat
+        let baseNeckY: CGFloat
         let hipHalfW: CGFloat
-        let waistCtrlW: CGFloat
-        let waistCtrlY: CGFloat
+        let shoulderCtrlW: CGFloat
+        let shoulderCtrlY: CGFloat
         let botOuterW: CGFloat
         let botInnerW: CGFloat
         let botHalfW: CGFloat
@@ -5403,66 +5403,84 @@ enum CatRenderer {
 
         switch coat {
         case .chinchillaYige:
-            baseCheekHalfW = 49.4; crownCtrlW = 32.8; crownBaseY = -28.0; baseCheekY = 7.8
-            neckPinchX = -0.6; baseNeckCtrlY = 27.2; hipHalfW = 52.8; waistCtrlW = 55.8
-            waistCtrlY = -46.0; botOuterW = 50.4; botInnerW = 38.4; botHalfW = 26.2; botY = 12.0
+            baseCheekHalfW = 49.4; crownCtrlW = 32.8; crownBaseY = -28.0; baseCheekY = 7.4
+            neckIndent = 2.4; baseNeckY = 22.8; hipHalfW = 52.8; shoulderCtrlW = 53.6
+            shoulderCtrlY = -38.5; botOuterW = 50.4; botInnerW = 38.4; botHalfW = 26.2; botY = 12.0
         case .munchkinDobby:
-            baseCheekHalfW = 44.8; crownCtrlW = 27.6; crownBaseY = -28.8; baseCheekY = 6.2
-            neckPinchX = 2.2; baseNeckCtrlY = 25.0; hipHalfW = 49.2; waistCtrlW = 50.4
-            waistCtrlY = -41.5; botOuterW = 47.2; botInnerW = 36.2; botHalfW = 25.0; botY = 14.2
+            baseCheekHalfW = 45.2; crownCtrlW = 27.8; crownBaseY = -28.8; baseCheekY = 5.8
+            neckIndent = 3.1; baseNeckY = 20.8; hipHalfW = 49.2; shoulderCtrlW = 49.8
+            shoulderCtrlY = -35.5; botOuterW = 47.2; botInnerW = 36.2; botHalfW = 25.0; botY = 14.2
         case .goldenDatou:
-            baseCheekHalfW = 52.0; crownCtrlW = 33.8; crownBaseY = -31.2; baseCheekY = 8.8
-            neckPinchX = -0.8; baseNeckCtrlY = 27.5; hipHalfW = 60.5; waistCtrlW = 63.5
-            waistCtrlY = -44.5; botOuterW = 57.5; botInnerW = 44.0; botHalfW = 30.5; botY = 12.0
+            baseCheekHalfW = 52.2; crownCtrlW = 34.0; crownBaseY = -31.2; baseCheekY = 8.2
+            neckIndent = 2.7; baseNeckY = 23.4; hipHalfW = 60.5; shoulderCtrlW = 61.2
+            shoulderCtrlY = -37.5; botOuterW = 57.5; botInnerW = 44.0; botHalfW = 30.5; botY = 12.0
         case .ragdollTagore:
-            baseCheekHalfW = 48.0; crownCtrlW = 29.8; crownBaseY = -29.6; baseCheekY = 7.2
-            neckPinchX = 0.6; baseNeckCtrlY = 26.8; hipHalfW = 51.8; waistCtrlW = 53.8
-            waistCtrlY = -46.5; botOuterW = 49.0; botInnerW = 37.5; botHalfW = 25.6; botY = 12.0
+            baseCheekHalfW = 48.0; crownCtrlW = 29.8; crownBaseY = -29.6; baseCheekY = 6.8
+            neckIndent = 2.6; baseNeckY = 22.4; hipHalfW = 51.8; shoulderCtrlW = 52.5
+            shoulderCtrlY = -38.5; botOuterW = 49.0; botInnerW = 37.5; botHalfW = 25.6; botY = 12.0
         case .blueWhiteGougou:
-            baseCheekHalfW = 44.6; crownCtrlW = 27.6; crownBaseY = -29.8; baseCheekY = 6.4
-            neckPinchX = 3.4; baseNeckCtrlY = 25.0; hipHalfW = 45.2; waistCtrlW = 46.2
-            waistCtrlY = -47.5; botOuterW = 43.2; botInnerW = 33.0; botHalfW = 22.2; botY = 12.0
+            baseCheekHalfW = 44.8; crownCtrlW = 27.8; crownBaseY = -29.8; baseCheekY = 6.0
+            neckIndent = 3.2; baseNeckY = 21.8; hipHalfW = 45.2; shoulderCtrlW = 45.8
+            shoulderCtrlY = -39.5; botOuterW = 43.2; botInnerW = 33.0; botHalfW = 22.2; botY = 12.0
         case .devonRex:
             baseCheekHalfW = 40.4; crownCtrlW = 25.4; crownBaseY = -26.4; baseCheekY = 2.6
-            neckPinchX = 8.4; baseNeckCtrlY = 23.2; hipHalfW = 40.8; waistCtrlW = 38.6
-            waistCtrlY = -49.5; botOuterW = 38.2; botInnerW = 29.2; botHalfW = 19.8; botY = 12.0
+            neckIndent = 4.4; baseNeckY = 19.6; hipHalfW = 40.8; shoulderCtrlW = 40.6
+            shoulderCtrlY = -41.0; botOuterW = 38.2; botInnerW = 29.2; botHalfW = 19.8; botY = 12.0
         case .exoticMimi:
-            baseCheekHalfW = 45.8; crownCtrlW = 31.2; crownBaseY = -27.6; baseCheekY = 7.4
-            neckPinchX = 2.0; baseNeckCtrlY = 25.4; hipHalfW = 49.6; waistCtrlW = 51.2
-            waistCtrlY = -46.8; botOuterW = 47.2; botInnerW = 36.2; botHalfW = 24.5; botY = 12.0
+            baseCheekHalfW = 46.4; crownCtrlW = 31.6; crownBaseY = -27.6; baseCheekY = 6.8
+            neckIndent = 3.3; baseNeckY = 22.0; hipHalfW = 49.6; shoulderCtrlW = 50.4
+            shoulderCtrlY = -38.5; botOuterW = 47.2; botInnerW = 36.2; botHalfW = 24.5; botY = 12.0
         case .silverShaded:
-            baseCheekHalfW = 48.5; crownCtrlW = 30.5; crownBaseY = -30.5; baseCheekY = 7.8
-            neckPinchX = 0.4; baseNeckCtrlY = 26.5; hipHalfW = 56.5; waistCtrlW = 59.5
-            waistCtrlY = -46.0; botOuterW = 53.5; botInnerW = 41.0; botHalfW = 28.0; botY = 12.0
+            baseCheekHalfW = 48.8; crownCtrlW = 30.8; crownBaseY = -30.5; baseCheekY = 7.2
+            neckIndent = 2.8; baseNeckY = 22.6; hipHalfW = 56.5; shoulderCtrlW = 57.2
+            shoulderCtrlY = -38.0; botOuterW = 53.5; botInnerW = 41.0; botHalfW = 28.0; botY = 12.0
         case .silverWuhua:
-            baseCheekHalfW = 45.4; crownCtrlW = 27.8; crownBaseY = -30.2; baseCheekY = 6.8
-            neckPinchX = 2.6; baseNeckCtrlY = 25.5; hipHalfW = 47.5; waistCtrlW = 49.5
-            waistCtrlY = -48.0; botOuterW = 45.5; botInnerW = 34.5; botHalfW = 23.5; botY = 12.0
+            baseCheekHalfW = 45.6; crownCtrlW = 28.0; crownBaseY = -30.2; baseCheekY = 6.4
+            neckIndent = 3.2; baseNeckY = 22.0; hipHalfW = 47.5; shoulderCtrlW = 48.2
+            shoulderCtrlY = -39.5; botOuterW = 45.5; botInnerW = 34.5; botHalfW = 23.5; botY = 12.0
         case .tabbyNaonao:
-            baseCheekHalfW = 37.8; crownCtrlW = 22.8; crownBaseY = -28.0; baseCheekY = 5.2
-            neckPinchX = 4.2; baseNeckCtrlY = 24.5; hipHalfW = 48.2; waistCtrlW = 47.6
-            waistCtrlY = -44.0; botOuterW = 45.2; botInnerW = 34.6; botHalfW = 23.6; botY = 12.0
+            baseCheekHalfW = 38.4; crownCtrlW = 23.2; crownBaseY = -28.0; baseCheekY = 5.0
+            neckIndent = 2.7; baseNeckY = 21.0; hipHalfW = 48.2; shoulderCtrlW = 48.0
+            shoulderCtrlY = -37.5; botOuterW = 45.2; botInnerW = 34.6; botHalfW = 23.6; botY = 12.0
         case .tabbyMittens:
-            baseCheekHalfW = 38.6; crownCtrlW = 23.5; crownBaseY = -30.0; baseCheekY = 4.2
-            neckPinchX = 5.6; baseNeckCtrlY = 24.0; hipHalfW = 41.8; waistCtrlW = 42.0
-            waistCtrlY = -48.0; botOuterW = 39.0; botInnerW = 30.0; botHalfW = 20.5; botY = 12.0
+            baseCheekHalfW = 39.0; crownCtrlW = 23.8; crownBaseY = -30.0; baseCheekY = 4.2
+            neckIndent = 3.5; baseNeckY = 20.8; hipHalfW = 41.8; shoulderCtrlW = 42.2
+            shoulderCtrlY = -40.0; botOuterW = 39.0; botInnerW = 30.0; botHalfW = 20.5; botY = 12.0
         case .siamese:
-            baseCheekHalfW = 42.5; crownCtrlW = 25.0; crownBaseY = -29.5; baseCheekY = 6.5
-            neckPinchX = 6.5; baseNeckCtrlY = 27.5; hipHalfW = 44.5; waistCtrlW = 41.0
-            waistCtrlY = -50.0; botOuterW = 42.0; botInnerW = 32.0; botHalfW = 22.0; botY = 12.0
+            baseCheekHalfW = 42.5; crownCtrlW = 25.2; crownBaseY = -29.5; baseCheekY = 5.8
+            neckIndent = 3.8; baseNeckY = 21.8; hipHalfW = 44.5; shoulderCtrlW = 44.6
+            shoulderCtrlY = -40.5; botOuterW = 42.0; botInnerW = 32.0; botHalfW = 22.0; botY = 12.0
         default:
-            baseCheekHalfW = 42.5; crownCtrlW = 26.0; crownBaseY = -30.0; baseCheekY = 5.0
-            neckPinchX = 2.5; baseNeckCtrlY = 24.0; hipHalfW = 49.0; waistCtrlW = 51.5
-            waistCtrlY = -48.0; botOuterW = 47.0; botInnerW = 36.0; botHalfW = 24.0; botY = 12.0
+            baseCheekHalfW = 43.2; crownCtrlW = 26.4; crownBaseY = -30.0; baseCheekY = 5.2
+            neckIndent = 3.2; baseNeckY = 21.4; hipHalfW = 49.0; shoulderCtrlW = 49.8
+            shoulderCtrlY = -39.5; botOuterW = 47.0; botInnerW = 36.0; botHalfW = 24.0; botY = 12.0
         }
 
         let cheekHalfW: CGFloat = baseCheekHalfW + cheekPuffExpand
-        let cheekY: CGFloat = baseCheekY + snackPuff * 1.4
-        let neckCtrlY: CGFloat = baseNeckCtrlY + snackPuff * 1.2
+        let cheekY: CGFloat = baseCheekY + snackPuff * 1.2
         let leftCheekX: CGFloat = -cheekHalfW + cheekShift * 0.4
         let rightCheekX: CGFloat = cheekHalfW + cheekShift * 0.4
 
-        // ONE single tangent-continuous closed cubic Bezier path — mathematically impossible to form any ledge or protrusion!
+        // Natural subtle neck waist that relaxes smoothly as the cat tucks into a sleeping loaf (lieS -> 1)
+        let awakeIndent: CGFloat = (neckIndent + cheekPuffExpand * 0.45) * (1.0 - lieS * 0.85)
+        let neckLocalY: CGFloat = baseNeckY + snackPuff * 0.8 - lieS * 3.5
+        let shoulderBlend: CGFloat = 0.30 * (1.0 - lieS * 0.55)
+        let shoulderNeckHalfW: CGFloat = min(cheekHalfW, hipHalfW) - awakeIndent * 0.65
+
+        let rNeckHead = H(rightCheekX - awakeIndent, neckLocalY)
+        let lNeckHead = H(leftCheekX + awakeIndent, neckLocalY)
+        let rNeckBody = B(shoulderNeckHalfW, -66.0)
+        let lNeckBody = B(-shoulderNeckHalfW, -66.0)
+        let rNeck = CGPoint(
+            x: rNeckHead.x * (1.0 - shoulderBlend) + rNeckBody.x * shoulderBlend,
+            y: rNeckHead.y
+        )
+        let lNeck = CGPoint(
+            x: lNeckHead.x * (1.0 - shoulderBlend) + lNeckBody.x * shoulderBlend,
+            y: lNeckHead.y
+        )
+
+        // C1-continuous closed cubic Bezier contour: Crown -> Round Cheek -> Soft Neck Waist -> Rounded Shoulder/Hip -> Seat
         let crown  = H(cheekShift * 0.2, crownBaseY + crownDrop)
         let rCheek = H(rightCheekX, cheekY)
         let rHip   = B(hipHalfW, -14)
@@ -5472,15 +5490,50 @@ enum CatRenderer {
         let lCheek = H(leftCheekX, cheekY)
 
         let cheekCtrlTopY: CGFloat = isDevon ? -10.4 : ((isExotic || isYige) ? -11.8 : (isDatou ? -12.6 : (isSiamese ? -13.0 : (isGougou ? -13.6 : -14.0))))
+        let jowlDrop: CGFloat = max(4.2, (neckLocalY - cheekY) * 0.48)
+        let neckInRun: CGFloat = max(3.6, (neckLocalY - cheekY) * 0.36)
+        let neckOutRun: CGFloat = max(5.5, (rHip.y - rNeck.y) * 0.16)
+        let lNeckOutRun: CGFloat = max(5.5, (lHip.y - lNeck.y) * 0.16)
+
+        // Collinear C1 tangent direction along the cheek & neck so head tilt stays silky-smooth without kinks
+        let neckTanX: CGFloat = -sH
+        let neckTanY: CGFloat = cH
+
         let path = CGMutablePath()
         path.move(to: crown)
-        path.addCurve(to: rCheek, control1: H(crownCtrlW + cheekShift * 0.3, crownBaseY + crownDrop), control2: H(rightCheekX + 1.5, cheekCtrlTopY))
-        path.addCurve(to: rHip,   control1: H(rightCheekX - neckPinchX, neckCtrlY), control2: B(waistCtrlW, waistCtrlY + breath * 0.5))
-        path.addCurve(to: rBot,   control1: B(botOuterW, 5), control2: B(botInnerW, botY))
+        path.addCurve(
+            to: rCheek,
+            control1: H(crownCtrlW + cheekShift * 0.3, crownBaseY + crownDrop),
+            control2: H(rightCheekX + 1.4, cheekCtrlTopY)
+        )
+        path.addCurve(
+            to: rNeck,
+            control1: H(rightCheekX - 0.55, cheekY + jowlDrop),
+            control2: CGPoint(x: rNeck.x - neckTanX * neckInRun, y: rNeck.y - neckTanY * neckInRun)
+        )
+        path.addCurve(
+            to: rHip,
+            control1: CGPoint(x: rNeck.x + neckTanX * neckOutRun, y: rNeck.y + neckTanY * neckOutRun),
+            control2: B(shoulderCtrlW, shoulderCtrlY + breath * 0.5)
+        )
+        path.addCurve(to: rBot, control1: B(botOuterW, 5), control2: B(botInnerW, botY))
         path.addLine(to: lBot)
-        path.addCurve(to: lHip,   control1: B(-botInnerW, botY), control2: B(-botOuterW, 5))
-        path.addCurve(to: lCheek, control1: B(-waistCtrlW, waistCtrlY + breath * 0.5), control2: H(leftCheekX + neckPinchX, neckCtrlY))
-        path.addCurve(to: crown,  control1: H(leftCheekX - 1.5, cheekCtrlTopY), control2: H(-crownCtrlW + cheekShift * 0.3, crownBaseY + crownDrop))
+        path.addCurve(to: lHip, control1: B(-botInnerW, botY), control2: B(-botOuterW, 5))
+        path.addCurve(
+            to: lNeck,
+            control1: B(-shoulderCtrlW, shoulderCtrlY + breath * 0.5),
+            control2: CGPoint(x: lNeck.x + neckTanX * lNeckOutRun, y: lNeck.y + neckTanY * lNeckOutRun)
+        )
+        path.addCurve(
+            to: lCheek,
+            control1: CGPoint(x: lNeck.x - neckTanX * neckInRun, y: lNeck.y - neckTanY * neckInRun),
+            control2: H(leftCheekX + 0.55, cheekY + jowlDrop)
+        )
+        path.addCurve(
+            to: crown,
+            control1: H(leftCheekX - 1.4, cheekCtrlTopY),
+            control2: H(-crownCtrlW + cheekShift * 0.3, crownBaseY + crownDrop)
+        )
         path.closeSubpath()
 
         if outlineOnly {

@@ -102,9 +102,11 @@ spctl -a -vvv -t exec "$STAGE_APP"
 rm -rf "$ROOT/kkPaw.app"
 ditto "$STAGE_APP" "$ROOT/kkPaw.app"
 if [[ -d "/Applications/kkPaw.app" ]]; then
-    rm -rf "/Applications/kkPaw.app"
-    ditto "$STAGE_APP" "/Applications/kkPaw.app"
-    print "==> Updated /Applications/kkPaw.app with stapled notarized build."
+    if rm -rf "/Applications/kkPaw.app" 2>/dev/null && ditto "$STAGE_APP" "/Applications/kkPaw.app" 2>/dev/null; then
+        print "==> Updated /Applications/kkPaw.app with stapled notarized build."
+    else
+        print "==> Note: Skipped direct /Applications/kkPaw.app overwrite (macOS App Management protection)."
+    fi
 fi
 
 # 5. Package friend-ready ZIP and drag-to-Applications DMG (also signed + notarized + stapled)

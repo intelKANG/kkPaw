@@ -1406,6 +1406,32 @@ enum L10n {
         )
     }
 
+    static var soundVolume: String {
+        t(
+            en: "Sound Volume",
+            zhHans: "音效音量",
+            zhHant: "音效音量",
+            ja: "音量",
+            ko: "사운드 음량",
+            es: "Volumen de Sonido",
+            fr: "Volume Sonore",
+            de: "Lautstärke"
+        )
+    }
+
+    static var soundMute: String {
+        t(
+            en: "Mute (0%)",
+            zhHans: "静音 (0%)",
+            zhHant: "靜音 (0%)",
+            ja: "ミュート (0%)",
+            ko: "음소거 (0%)",
+            es: "Silencio (0%)",
+            fr: "Muet (0%)",
+            de: "Stumm (0%)"
+        )
+    }
+
     static var keyBadges: String {
         t(
             en: "Key Badges",

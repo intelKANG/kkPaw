@@ -604,9 +604,10 @@ final class KeySoundEngine {
         lock.deallocate()
     }
 
-    func playKeyDown(_ key: PhysicalKey, profile: KeySoundProfile, volume: Float = 0.72) {
+    func playKeyDown(_ key: PhysicalKey, profile: KeySoundProfile, volume: Float? = nil) {
         let execute: () -> Void = { [weak self] in
-            self?.performPlayKey(key, down: true, profile: profile, volume: volume)
+            let resolvedVolume = volume ?? Float(CatSettings.shared.soundVolume)
+            self?.performPlayKey(key, down: true, profile: profile, volume: resolvedVolume)
         }
         if Thread.isMainThread {
             execute()
@@ -615,9 +616,10 @@ final class KeySoundEngine {
         }
     }
 
-    func playKeyUp(_ key: PhysicalKey, profile: KeySoundProfile, volume: Float = 0.72) {
+    func playKeyUp(_ key: PhysicalKey, profile: KeySoundProfile, volume: Float? = nil) {
         let execute: () -> Void = { [weak self] in
-            self?.performPlayKey(key, down: false, profile: profile, volume: volume)
+            let resolvedVolume = volume ?? Float(CatSettings.shared.soundVolume)
+            self?.performPlayKey(key, down: false, profile: profile, volume: resolvedVolume)
         }
         if Thread.isMainThread {
             execute()
@@ -652,9 +654,9 @@ final class KeySoundEngine {
     /// Updates continuous ~25 Hz feline purr (`intensity` in `0...1`).
     /// When `(!enabled || intensity <= 0.005)` and no switch clips are playing, automatically stops
     /// `AVAudioEngine` after a couple seconds of silence so idle CPU returns to `0.0%`.
-    func updatePurr(enabled: Bool, intensity: Float) {
+    func updatePurr(enabled: Bool, intensity: Float, volume: Float? = nil) {
         let execute: () -> Void = { [weak self] in
-            self?.performUpdatePurr(enabled: enabled, intensity: intensity)
+            self?.performUpdatePurr(enabled: enabled, intensity: intensity, volume: volume)
         }
         if Thread.isMainThread {
             execute()
@@ -751,7 +753,9 @@ final class KeySoundEngine {
     private func performPlayHolidayChime(_ kind: HolidayChimeKind, volume: Float, forcePlay: Bool) {
         let settings = CatSettings.shared
         guard forcePlay || settings.keySoundProfile != .off || settings.purrSoundEnabled else { return }
-        let linearGain = KeySoundSynth.perceptualGain(volume)
+        let masterVolume = Float(settings.soundVolume)
+        let scaledVolume = max(0, min(1, masterVolume * (volume / Float(CatSettings.defaultSoundVolume))))
+        let linearGain = KeySoundSynth.perceptualGain(scaledVolume)
         guard linearGain > 1e-5 else { return }
 
         let clip: [Float]
@@ -777,9 +781,11 @@ final class KeySoundEngine {
         scheduleIdleStop()
     }
 
-    private func performUpdatePurr(enabled: Bool, intensity: Float) {
+    private func performUpdatePurr(enabled: Bool, intensity: Float, volume: Float?) {
         let clamped = max(0, min(1, intensity))
-        let wantPurr = enabled && clamped > 0.005
+        let resolvedVolume = volume ?? Float(CatSettings.shared.soundVolume)
+        let volumeGain = KeySoundSynth.perceptualGain(resolvedVolume)
+        let wantPurr = enabled && clamped > 0.005 && volumeGain > 1e-5
 
         // Zero-overhead fast path when idle and engine is already stopped.
         if !wantPurr && !lastPurrWanted && engine?.isRunning != true {
@@ -788,7 +794,7 @@ final class KeySoundEngine {
         lastPurrWanted = wantPurr
 
         os_unfair_lock_lock(lock)
-        purr.setState(enabled: enabled, intensity: clamped)
+        purr.setState(enabled: enabled && volumeGain > 1e-5, intensity: clamped, volumeGain: volumeGain)
         os_unfair_lock_unlock(lock)
 
         if wantPurr {
