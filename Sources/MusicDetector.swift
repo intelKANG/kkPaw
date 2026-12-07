@@ -15,13 +15,24 @@ final class MusicDetector {
     /// Invoked on `DispatchQueue.main` whenever `isPlayingMusic` changes.
     var onMusicStateChanged: ((Bool) -> Void)?
 
+    /// True whenever ANY other app/browser/video/music/meeting/call on macOS is outputting audio
+    /// (excluding kkPaw itself and paused Apple Music/Spotify). Updated on `DispatchQueue.main`
+    /// with zero start-debounce so sleeping purr immediately ducks out of the way.
+    private(set) var isAnyOtherAppPlayingAudio: Bool = false
+
+    /// Invoked on `DispatchQueue.main` whenever `isAnyOtherAppPlayingAudio` changes.
+    var onOtherAudioStateChanged: ((Bool) -> Void)?
+
     private let queue = DispatchQueue(label: "com.kang.kkpaw.music")
     private let startDebounceInterval: TimeInterval = 1.0
+    private let otherAudioQuietDebounceInterval: TimeInterval = 1.2
 
     // State guarded exclusively by `queue`
     private var isStarted = false
     private var reportedPlaying = false
     private var pendingStartWorkItem: DispatchWorkItem?
+    private var reportedOtherAudio = false
+    private var pendingOtherAudioQuietWorkItem: DispatchWorkItem?
     private var devicesListenerBlock: AudioObjectPropertyListenerBlock?
     private var deviceListenerBlocks: [AudioDeviceID: AudioObjectPropertyListenerBlock] = [:]
     private var processListListenerBlock: AudioObjectPropertyListenerBlock?
@@ -293,12 +304,15 @@ final class MusicDetector {
 
     func stop() {
         var shouldResetMainState = false
+        var shouldResetOtherAudio = false
         queue.sync {
             guard isStarted else { return }
             isStarted = false
 
             pendingStartWorkItem?.cancel()
             pendingStartWorkItem = nil
+            pendingOtherAudioQuietWorkItem?.cancel()
+            pendingOtherAudioQuietWorkItem = nil
 
             unregisterNotificationObserversOnQueue()
 
@@ -331,18 +345,28 @@ final class MusicDetector {
                 reportedPlaying = false
                 shouldResetMainState = true
             }
+            if reportedOtherAudio {
+                reportedOtherAudio = false
+                shouldResetOtherAudio = true
+            }
         }
 
-        if shouldResetMainState {
-            if Thread.isMainThread {
-                isPlayingMusic = false
-                onMusicStateChanged?(false)
-            } else {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
+        if shouldResetMainState || shouldResetOtherAudio {
+            let applyReset: () -> Void = { [weak self] in
+                guard let self else { return }
+                if shouldResetMainState {
                     self.isPlayingMusic = false
                     self.onMusicStateChanged?(false)
                 }
+                if shouldResetOtherAudio {
+                    self.isAnyOtherAppPlayingAudio = false
+                    self.onOtherAudioStateChanged?(false)
+                }
+            }
+            if Thread.isMainThread {
+                applyReset()
+            } else {
+                DispatchQueue.main.async(execute: applyReset)
             }
         }
     }
@@ -423,6 +447,67 @@ final class MusicDetector {
         }
 
         return false
+    }
+
+    private static let nonContentSystemBundleIDs: [String] = [
+        "com.apple.systemuiserver",
+        "com.apple.controlcenter",
+        "com.apple.loginwindow",
+        "com.apple.usernotificationcenter",
+        "com.apple.notificationcenterui",
+        "com.apple.corespeech",
+        "com.apple.accessibility",
+        "com.apple.universalaccess"
+    ]
+
+    private static let nonContentSystemProcessKeywords: [String] = [
+        "systemsoundserverd",
+        "corespeechd",
+        "speechsynthesisd"
+    ]
+
+    /// Evaluates whether an active CoreAudio output client belongs to ANY other content/meeting/media/browser
+    /// application so kkPaw's sleeping purr automatically ducks out of the way.
+    /// Strictly excludes `ownPID` (`getpid()`) / `kkPaw`, harmless system UI daemons, and paused players.
+    static func isOtherAudioActiveProcess(
+        pid: pid_t,
+        ownPID: pid_t = getpid(),
+        bundleID: String?,
+        processName: String?,
+        passiveStates: [String: Bool] = [:]
+    ) -> Bool {
+        if pid <= 0 || pid == ownPID {
+            return false
+        }
+
+        let ownBid = (Bundle.main.bundleIdentifier ?? "com.kang.kkpaw").lowercased()
+        let rawBid = (bundleID ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !rawBid.isEmpty {
+            if rawBid == ownBid || rawBid == "com.kang.kkpaw" {
+                return false
+            }
+            for sysBid in nonContentSystemBundleIDs {
+                if rawBid == sysBid || rawBid.hasPrefix(sysBid + ".") {
+                    return false
+                }
+            }
+        }
+
+        let lowerName = (processName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !lowerName.isEmpty {
+            if lowerName == "kkpaw" || lowerName == "kkcat" || lowerName == "kurocat" {
+                return false
+            }
+            for kw in nonContentSystemProcessKeywords where lowerName.contains(kw) {
+                return false
+            }
+        }
+
+        if let canonical = matchedMediaBundleID(rawBid), passiveStates[canonical] == false {
+            return false
+        }
+
+        return true
     }
 
     // MARK: - Passive Media Notification & Workspace Observers
@@ -568,23 +653,96 @@ final class MusicDetector {
         let musicActive = isMusicCurrentlyActiveOnQueue()
 
         if musicActive {
-            if reportedPlaying || pendingStartWorkItem != nil {
-                return
-            }
-            let workItem = DispatchWorkItem { [weak self] in
-                guard let self, self.isStarted else { return }
-                self.pendingStartWorkItem = nil
-                if self.isMusicCurrentlyActiveOnQueue() {
-                    self.publishStateOnQueue(true)
+            if !reportedPlaying && pendingStartWorkItem == nil {
+                let workItem = DispatchWorkItem { [weak self] in
+                    guard let self, self.isStarted else { return }
+                    self.pendingStartWorkItem = nil
+                    if self.isMusicCurrentlyActiveOnQueue() {
+                        self.publishStateOnQueue(true)
+                    }
                 }
+                pendingStartWorkItem = workItem
+                queue.asyncAfter(deadline: .now() + startDebounceInterval, execute: workItem)
             }
-            pendingStartWorkItem = workItem
-            queue.asyncAfter(deadline: .now() + startDebounceInterval, execute: workItem)
         } else {
             pendingStartWorkItem?.cancel()
             pendingStartWorkItem = nil
             publishStateOnQueue(false)
         }
+
+        let otherAudioActive = isOtherAudioCurrentlyActiveOnQueue()
+        if otherAudioActive {
+            pendingOtherAudioQuietWorkItem?.cancel()
+            pendingOtherAudioQuietWorkItem = nil
+            publishOtherAudioStateOnQueue(true)
+        } else if reportedOtherAudio && pendingOtherAudioQuietWorkItem == nil {
+            let quietItem = DispatchWorkItem { [weak self] in
+                guard let self, self.isStarted else { return }
+                self.pendingOtherAudioQuietWorkItem = nil
+                if !self.isOtherAudioCurrentlyActiveOnQueue() {
+                    self.publishOtherAudioStateOnQueue(false)
+                }
+            }
+            pendingOtherAudioQuietWorkItem = quietItem
+            queue.asyncAfter(deadline: .now() + otherAudioQuietDebounceInterval, execute: quietItem)
+        }
+    }
+
+    private func isOtherAudioCurrentlyActiveOnQueue() -> Bool {
+        let passiveStates = cleanedPassiveStatesOnQueue()
+
+        // Preferred path (macOS 14.2+): inspect per-process CoreAudio output objects, strictly excluding kkPaw's own PID.
+        if let procObjs = fetchProcessObjectIDs() {
+            let ownPID = getpid()
+            for obj in procObjs where obj != AudioObjectID(kAudioObjectUnknown) {
+                guard isProcessRunningOutput(obj) else { continue }
+                let pid = queryProcessPID(obj) ?? 0
+                if pid <= 0 || pid == ownPID {
+                    continue
+                }
+
+                var bid = queryProcessBundleID(obj) ?? ""
+                var procName = ""
+                if let runningApp = NSRunningApplication(processIdentifier: pid) {
+                    if bid.isEmpty {
+                        bid = runningApp.bundleIdentifier ?? ""
+                    }
+                    procName = runningApp.localizedName
+                        ?? runningApp.executableURL?.deletingPathExtension().lastPathComponent
+                        ?? ""
+                }
+                if procName.isEmpty {
+                    procName = queryBSDProcessName(pid: pid)
+                }
+
+                if Self.isOtherAudioActiveProcess(
+                    pid: pid,
+                    ownPID: ownPID,
+                    bundleID: bid,
+                    processName: procName,
+                    passiveStates: passiveStates
+                ) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        // Legacy fallback (macOS 13.0–14.1 without CoreAudio Process Objects)
+        if passiveStates.values.contains(true) {
+            return true
+        }
+        if KeySoundEngine.shared.isEngineRunning {
+            return false
+        }
+        let anyDeviceRunning = deviceListenerBlocks.keys.contains { isDeviceRunning($0) }
+        if !anyDeviceRunning {
+            return false
+        }
+        if !passiveStates.isEmpty && passiveStates.values.allSatisfy({ $0 == false }) {
+            return false
+        }
+        return true
     }
 
     private func isMusicCurrentlyActiveOnQueue() -> Bool {
@@ -653,6 +811,16 @@ final class MusicDetector {
             guard let self else { return }
             self.isPlayingMusic = playing
             self.onMusicStateChanged?(playing)
+        }
+    }
+
+    private func publishOtherAudioStateOnQueue(_ active: Bool) {
+        guard active != reportedOtherAudio else { return }
+        reportedOtherAudio = active
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.isAnyOtherAppPlayingAudio = active
+            self.onOtherAudioStateChanged?(active)
         }
     }
 

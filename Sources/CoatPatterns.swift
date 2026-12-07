@@ -288,67 +288,67 @@ enum CoatPatterns {
     static let exoticMimi: [CoatMark] = [
         // Soft warm sandy-ochre front chest highlight wash so bold necklace bands pop cleanly (Photo 1!)
         CoatMark(head: false, skull: false, clipToBib: false, width: 0, rgb: 0xB9966E, alpha: 0.36, points: [
-            CGPoint(x: 0, y: -65), CGPoint(x: 20, y: -61), CGPoint(x: 30, y: -49), CGPoint(x: 28, y: -28),
-            CGPoint(x: 18, y: -4), CGPoint(x: 0, y: 12), CGPoint(x: -18, y: -4), CGPoint(x: -28, y: -28),
-            CGPoint(x: -30, y: -49), CGPoint(x: -20, y: -61)
+            CGPoint(x: 0, y: -65), CGPoint(x: 18, y: -61), CGPoint(x: 27, y: -49), CGPoint(x: 25.5, y: -28),
+            CGPoint(x: 16.5, y: -4), CGPoint(x: 0, y: 12), CGPoint(x: -16.5, y: -4), CGPoint(x: -25.5, y: -28),
+            CGPoint(x: -27, y: -49), CGPoint(x: -18, y: -61)
         ]),
         // Double bold dark charcoal necklace bands across Mimi's plush chest (y ~ -58 and y ~ -42, Photo 1!)
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.5, rgb: 0x211B17, alpha: 0.86, points: [
-            CGPoint(x: -29, y: -62), CGPoint(x: -19, y: -59.2), CGPoint(x: -9, y: -57.6),
+            CGPoint(x: -26.5, y: -62), CGPoint(x: -17.5, y: -59.2), CGPoint(x: -8.2, y: -57.6),
             CGPoint(x: 0, y: -57.0),
-            CGPoint(x: 9, y: -57.6), CGPoint(x: 19, y: -59.2), CGPoint(x: 29, y: -62)
+            CGPoint(x: 8.2, y: -57.6), CGPoint(x: 17.5, y: -59.2), CGPoint(x: 26.5, y: -62)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.5, rgb: 0x211B17, alpha: 0.86, points: [
-            CGPoint(x: -33, y: -46.8), CGPoint(x: -21, y: -43.5), CGPoint(x: -10, y: -41.6),
+            CGPoint(x: -30.0, y: -46.8), CGPoint(x: -19.2, y: -43.5), CGPoint(x: -9.2, y: -41.6),
             CGPoint(x: 0, y: -41.0),
-            CGPoint(x: 10, y: -41.6), CGPoint(x: 21, y: -43.5), CGPoint(x: 33, y: -46.8)
+            CGPoint(x: 9.2, y: -41.6), CGPoint(x: 19.2, y: -43.5), CGPoint(x: 30.0, y: -46.8)
         ]),
         // Broken lower pectoral tabby bars above the front legs (Photo 1!)
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.0, rgb: 0x211B17, alpha: 0.78, points: [
-            CGPoint(x: -26, y: -29.5), CGPoint(x: -17, y: -27.2), CGPoint(x: -8, y: -26.2)
+            CGPoint(x: -23.8, y: -29.5), CGPoint(x: -15.6, y: -27.2), CGPoint(x: -7.5, y: -26.2)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.0, rgb: 0x211B17, alpha: 0.78, points: [
-            CGPoint(x: 26, y: -29.5), CGPoint(x: 17, y: -27.2), CGPoint(x: 8, y: -26.2)
+            CGPoint(x: 23.8, y: -29.5), CGPoint(x: 15.6, y: -27.2), CGPoint(x: 7.5, y: -26.2)
         ]),
         // Dark mackerel shoulder & flank tabby bars along left & right chubby torso (Photos 1 & 4!)
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.7, rgb: 0x211B17, alpha: 0.86, points: [
-            CGPoint(x: -48, y: -49), CGPoint(x: -40, y: -48), CGPoint(x: -32, y: -44), CGPoint(x: -25, y: -39)
+            CGPoint(x: -44.5, y: -49), CGPoint(x: -37.0, y: -48), CGPoint(x: -29.5, y: -44), CGPoint(x: -23.0, y: -39)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.7, rgb: 0x211B17, alpha: 0.86, points: [
-            CGPoint(x: 48, y: -49), CGPoint(x: 40, y: -48), CGPoint(x: 32, y: -44), CGPoint(x: 25, y: -39)
+            CGPoint(x: 44.5, y: -49), CGPoint(x: 37.0, y: -48), CGPoint(x: 29.5, y: -44), CGPoint(x: 23.0, y: -39)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.8, rgb: 0x211B17, alpha: 0.86, points: [
-            CGPoint(x: -51, y: -33), CGPoint(x: -42, y: -32.5), CGPoint(x: -33, y: -28.5), CGPoint(x: -24, y: -23)
+            CGPoint(x: -47.2, y: -33), CGPoint(x: -38.8, y: -32.5), CGPoint(x: -30.5, y: -28.5), CGPoint(x: -22.2, y: -23)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.8, rgb: 0x211B17, alpha: 0.86, points: [
-            CGPoint(x: 51, y: -33), CGPoint(x: 42, y: -32.5), CGPoint(x: 33, y: -28.5), CGPoint(x: 24, y: -23)
+            CGPoint(x: 47.2, y: -33), CGPoint(x: 38.8, y: -32.5), CGPoint(x: 30.5, y: -28.5), CGPoint(x: 22.2, y: -23)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.7, rgb: 0x211B17, alpha: 0.84, points: [
-            CGPoint(x: -51, y: -16), CGPoint(x: -42, y: -16.2), CGPoint(x: -32, y: -12.8), CGPoint(x: -23, y: -7.5)
+            CGPoint(x: -47.2, y: -16), CGPoint(x: -38.8, y: -16.2), CGPoint(x: -29.6, y: -12.8), CGPoint(x: -21.4, y: -7.5)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.7, rgb: 0x211B17, alpha: 0.84, points: [
-            CGPoint(x: 51, y: -16), CGPoint(x: 42, y: -16.2), CGPoint(x: 32, y: -12.8), CGPoint(x: 23, y: -7.5)
+            CGPoint(x: 47.2, y: -16), CGPoint(x: 38.8, y: -16.2), CGPoint(x: 29.6, y: -12.8), CGPoint(x: 21.4, y: -7.5)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.4, rgb: 0x211B17, alpha: 0.80, points: [
-            CGPoint(x: -47, y: 0), CGPoint(x: -38, y: -0.5), CGPoint(x: -29, y: 3)
+            CGPoint(x: -43.5, y: 0), CGPoint(x: -35.2, y: -0.5), CGPoint(x: -26.8, y: 3)
         ]),
         CoatMark(head: false, skull: false, clipToBib: false, width: 3.4, rgb: 0x211B17, alpha: 0.80, points: [
-            CGPoint(x: 47, y: 0), CGPoint(x: 38, y: -0.5), CGPoint(x: 29, y: 3)
+            CGPoint(x: 43.5, y: 0), CGPoint(x: 35.2, y: -0.5), CGPoint(x: 26.8, y: 3)
         ]),
         // Warm golden-ochre (0xB9966E, alpha 0.45) subtle eye-surround & wide cheek highlight wash (Photos 1 & 4!)
         CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xB9966E, alpha: 0.45, points: [
-            CGPoint(x: -9, y: -9.5), CGPoint(x: -20, y: -11.5), CGPoint(x: -32, y: -6.5), CGPoint(x: -41, y: 3.5),
-            CGPoint(x: -39, y: 13.5), CGPoint(x: -27, y: 16.5), CGPoint(x: -14, y: 12.5), CGPoint(x: -8, y: 2.0)
+            CGPoint(x: -9, y: -9.5), CGPoint(x: -20, y: -11.5), CGPoint(x: -29.5, y: -6.5), CGPoint(x: -37.5, y: 3.5),
+            CGPoint(x: -35.8, y: 13.5), CGPoint(x: -25.0, y: 16.5), CGPoint(x: -14, y: 12.5), CGPoint(x: -8, y: 2.0)
         ]),
         CoatMark(head: true, skull: false, clipToBib: false, width: 0, rgb: 0xB9966E, alpha: 0.45, points: [
-            CGPoint(x: 9, y: -9.5), CGPoint(x: 20, y: -11.5), CGPoint(x: 32, y: -6.5), CGPoint(x: 41, y: 3.5),
-            CGPoint(x: 39, y: 13.5), CGPoint(x: 27, y: 16.5), CGPoint(x: 14, y: 12.5), CGPoint(x: 8, y: 2.0)
+            CGPoint(x: 9, y: -9.5), CGPoint(x: 20, y: -11.5), CGPoint(x: 29.5, y: -6.5), CGPoint(x: 37.5, y: 3.5),
+            CGPoint(x: 35.8, y: 13.5), CGPoint(x: 25.0, y: 16.5), CGPoint(x: 14, y: 12.5), CGPoint(x: 8, y: 2.0)
         ]),
         CoatMark(head: true, skull: false, clipToBib: false, width: 3.8, rgb: 0xB9966E, alpha: 0.45, points: [
-            CGPoint(x: -24, y: 2.8), CGPoint(x: -34, y: 5.5), CGPoint(x: -44, y: 8.4)
+            CGPoint(x: -23.0, y: 2.8), CGPoint(x: -31.8, y: 5.5), CGPoint(x: -40.2, y: 8.4)
         ]),
         CoatMark(head: true, skull: false, clipToBib: false, width: 3.8, rgb: 0xB9966E, alpha: 0.45, points: [
-            CGPoint(x: 24, y: 2.8), CGPoint(x: 34, y: 5.5), CGPoint(x: 44, y: 8.4)
+            CGPoint(x: 23.0, y: 2.8), CGPoint(x: 31.8, y: 5.5), CGPoint(x: 40.2, y: 8.4)
         ]),
         // Forehead bold espresso-black (0x1F1A16, alpha 0.90) Exotic 'M' & 7 dense crisp crown/brow vertical stripes!
         CoatMark(head: true, skull: false, clipToBib: false, width: 2.8, rgb: 0x1F1A16, alpha: 0.90, points: [
@@ -374,18 +374,18 @@ enum CoatPatterns {
         CoatMark(head: true, skull: false, clipToBib: false, width: 2.5, rgb: 0x1F1A16, alpha: 0.88, points: [
             CGPoint(x: 20.5, y: -25.2), CGPoint(x: 19.8, y: -18.5), CGPoint(x: 21.2, y: -12.2)
         ]),
-        // Signature double thick dark tabby cheek stripes sweeping horizontally across Mimi's ultra-wide cheeks (x: ±24 -> ±46, y: -2...12)
+        // Signature double thick dark tabby cheek stripes sweeping horizontally across Mimi's cheeks (x: ±23.2 -> ±42.4, y: -2...12)
         CoatMark(head: true, skull: false, clipToBib: false, width: 3.4, rgb: 0x1F1A16, alpha: 0.90, points: [
-            CGPoint(x: -24.0, y: -1.8), CGPoint(x: -32.0, y: 0.4), CGPoint(x: -39.5, y: 2.8), CGPoint(x: -46.0, y: 5.2)
+            CGPoint(x: -23.2, y: -1.8), CGPoint(x: -30.4, y: 0.4), CGPoint(x: -37.0, y: 2.8), CGPoint(x: -42.4, y: 5.2)
         ]),
         CoatMark(head: true, skull: false, clipToBib: false, width: 3.1, rgb: 0x1F1A16, alpha: 0.88, points: [
-            CGPoint(x: -24.5, y: 6.8), CGPoint(x: -32.5, y: 9.2), CGPoint(x: -39.8, y: 10.9), CGPoint(x: -45.5, y: 11.8)
+            CGPoint(x: -23.6, y: 6.8), CGPoint(x: -30.8, y: 9.2), CGPoint(x: -37.2, y: 10.9), CGPoint(x: -41.8, y: 11.8)
         ]),
         CoatMark(head: true, skull: false, clipToBib: false, width: 3.4, rgb: 0x1F1A16, alpha: 0.90, points: [
-            CGPoint(x: 24.0, y: -1.8), CGPoint(x: 32.0, y: 0.4), CGPoint(x: 39.5, y: 2.8), CGPoint(x: 46.0, y: 5.2)
+            CGPoint(x: 23.2, y: -1.8), CGPoint(x: 30.4, y: 0.4), CGPoint(x: 37.0, y: 2.8), CGPoint(x: 42.4, y: 5.2)
         ]),
         CoatMark(head: true, skull: false, clipToBib: false, width: 3.1, rgb: 0x1F1A16, alpha: 0.88, points: [
-            CGPoint(x: 24.5, y: 6.8), CGPoint(x: 32.5, y: 9.2), CGPoint(x: 39.8, y: 10.9), CGPoint(x: 45.5, y: 11.8)
+            CGPoint(x: 23.6, y: 6.8), CGPoint(x: 30.8, y: 9.2), CGPoint(x: 37.2, y: 10.9), CGPoint(x: 41.8, y: 11.8)
         ]),
     ]
 

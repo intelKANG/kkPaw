@@ -71,6 +71,45 @@ enum CatCoatTheme: String, CaseIterable {
 
     var recommendedEyeTheme: EyeColorTheme { defaultEyeTheme }
     var localizedName: String { L10n.buddyName(self) }
+
+    /// Effective seated body half-width (including longhair outer flank tufts) for coat-aware Duo anti-occlusion.
+    var duoBodyHalfWidth: CGFloat {
+        switch self {
+        case .goldenDatou:     return 62.0
+        case .chinchillaYige:  return 60.5
+        case .silverShaded:    return 58.0
+        case .ragdollTagore:   return 56.0
+        case .exoticMimi:      return 50.8
+        case .munchkinDobby, .classicBlack, .shorthair, .orangeWhite:
+            return 50.0
+        case .silverWuhua, .tabbyNaonao:
+            return 48.5
+        case .blueWhiteGougou: return 46.5
+        case .siamese:         return 45.0
+        case .tabbyMittens:    return 42.5
+        case .devonRex:        return 41.5
+        }
+    }
+
+    /// Effective cheek/head half-width (including longhair cheek ruffs) so Duo `.snuggle` nuzzles cheek-to-cheek without covering eyes.
+    var duoCheekHalfWidth: CGFloat {
+        switch self {
+        case .chinchillaYige:  return 54.5
+        case .goldenDatou:     return 53.0
+        case .ragdollTagore:   return 51.5
+        case .exoticMimi:      return 46.6
+        case .silverShaded:    return 49.5
+        case .silverWuhua:     return 46.0
+        case .munchkinDobby:   return 45.5
+        case .blueWhiteGougou: return 45.0
+        case .classicBlack, .shorthair, .orangeWhite:
+            return 44.0
+        case .siamese:         return 43.0
+        case .devonRex:        return 42.0
+        case .tabbyMittens:    return 39.5
+        case .tabbyNaonao:     return 39.0
+        }
+    }
 }
 
 enum EyeColorTheme: String, CaseIterable {
@@ -153,6 +192,8 @@ enum CatHat: String, CaseIterable {
     case pomBeanie = "pomBeanie"
     case miniCrown = "miniCrown"
     case strawHat = "strawHat"
+    case friedEgg = "friedEgg"
+    case leafSprout = "leafSprout"
     case santaHat = "santaHat"
     case reindeerAntlers = "reindeerAntlers"
 
@@ -197,16 +238,33 @@ enum DuoActivityFrequency: String, CaseIterable {
 }
 
 enum DuoSpacing: String, CaseIterable {
-    case cozy = "cozy"         // 76pt
-    case balanced = "balanced" // 96pt (NEW DEFAULT — chubby Milkee never blocks Matcha!)
-    case roomy = "roomy"       // 112pt
+    case auto = "auto"         // Smart coat-aware anti-occlusion default
+    case cozy = "cozy"         // Coat-aware shoulder-to-shoulder cozy
+    case balanced = "balanced" // Coat-aware balanced
+    case roomy = "roomy"       // Coat-aware roomy
+
+    /// Computes exact coat-aware center-to-center spacing for any pair of companions.
+    static func resolvedPoints(
+        for mode: DuoSpacing,
+        leftCoat: CatCoatTheme,
+        rightCoat: CatCoatTheme
+    ) -> CGFloat {
+        let pairSpan = leftCoat.duoBodyHalfWidth + rightCoat.duoBodyHalfWidth
+        switch mode {
+        case .auto:
+            return max(96.0, (pairSpan + 14.0).rounded())
+        case .cozy:
+            return max(78.0, (pairSpan - 6.0).rounded())
+        case .balanced:
+            return max(98.0, (pairSpan + 14.0).rounded())
+        case .roomy:
+            return max(116.0, (pairSpan + 28.0).rounded())
+        }
+    }
 
     var points: CGFloat {
-        switch self {
-        case .cozy:     return 76.0
-        case .balanced: return 96.0
-        case .roomy:    return 112.0
-        }
+        let settings = CatSettings.shared
+        return Self.resolvedPoints(for: self, leftCoat: settings.coatTheme, rightCoat: settings.partnerCoatTheme)
     }
 }
 
@@ -393,6 +451,9 @@ final class CatSettings {
     var hasShownWelcomeGuide: Bool {
         didSet { UserDefaults.standard.set(hasShownWelcomeGuide, forKey: "kkPaw.HasShownWelcomeGuideV1") }
     }
+    var nightCompanionEnabled: Bool {
+        didSet { UserDefaults.standard.set(nightCompanionEnabled, forKey: "kkPaw.NightCompanion") }
+    }
     private(set) var cachedInChristmasWindow: Bool = false
     private(set) var cachedIsChristmasEveOrDay: Bool = false
 
@@ -556,13 +617,18 @@ final class CatSettings {
            let spacing = DuoSpacing(rawValue: rawSpacing) {
             duoSpacing = spacing
         } else {
-            duoSpacing = .balanced
+            duoSpacing = .auto
         }
         totalPetCount = max(0, Self.readInt(d, "PetCount", default: 0))
         autoCheckUpdates = Self.readBool(d, "AutoCheckUpdates", default: true)
         autoRestartOnUpdate = Self.readBool(d, "AutoRestartOnUpdate", default: true)
-        if let rawXmas = Self.readString(d, "ChristmasMode"),
-           let mode = ChristmasMode(rawValue: rawXmas) {
+        let christmasAutoMigrationKey = "kkPaw.MigratedChristmasModeToAutoV1"
+        if !d.bool(forKey: christmasAutoMigrationKey) {
+            christmasMode = .auto
+            d.set(ChristmasMode.auto.rawValue, forKey: "kkPaw.ChristmasMode")
+            d.set(true, forKey: christmasAutoMigrationKey)
+        } else if let rawXmas = Self.readString(d, "ChristmasMode"),
+                  let mode = ChristmasMode(rawValue: rawXmas) {
             christmasMode = mode
         } else {
             christmasMode = .auto
@@ -579,6 +645,7 @@ final class CatSettings {
             unlockedGiftPrizes = []
         }
         hasShownWelcomeGuide = Self.readBool(d, "HasShownWelcomeGuideV1", default: false)
+        nightCompanionEnabled = Self.readBool(d, "NightCompanion", default: true)
         refreshSeasonalState()
     }
 }
@@ -683,9 +750,19 @@ enum SoloPlayKind: Int, CaseIterable {
     case happyWave
     case snackMunch
     case bellyUpCute
+    case makeBiscuits
     case noseSnowflake
     case ornamentBat
     case giftUnwrap
+}
+
+/// Randomly rotating feline sleeping postures (non-repeating shuffled deck across naps).
+enum CatSleepStyle: Int, CaseIterable {
+    case loaf = 0           // 揣手手趴睡 (classic loaf)
+    case pawOverFace = 1    // 小爪捂脸睡 (shielding eyes from light)
+    case curledBall = 2     // 团成毛球睡 (croissant donut curl)
+    case bellyUpSprawl = 3  // 四仰八叉露肚皮睡 (peaceful belly-up sprawl)
+    case sideSleeper = 4    // 侧躺伸腿睡 (relaxed lateral side nap)
 }
 
 // MARK: - Cat Physics & Procedural Animation State
@@ -731,6 +808,9 @@ final class CatPhysics {
     var duoAngerBoost: CGFloat = 0
     var duoHuntBoost: CGFloat = 0
     var duoSnuggleSquint: CGFloat = 0
+    var duoGroomLickPhase: CGFloat = 0
+    var duoTailCurlBoost: CGFloat = 0
+    var duoTailAgilityBoost: CGFloat = 0
     /// True when a Duo social interaction or snuggle nap suppresses idle pointer-pad paw resting.
     var duoSuppressPointerRest: Bool = false
     /// In duo mode, indicates whether `.space` is currently assigned to this buddy.
@@ -925,12 +1005,27 @@ final class CatPhysics {
     private var yawnTimer: CGFloat = 0
     private(set) var isYawning = false
     private var hasYawnedThisIdle = false
+    private(set) var blepAmount: CGFloat = 0
+    private var blepTimer: CGFloat = 0
+    private var sustainedPetDuration: CGFloat = 0
+    private(set) var lastIdleSeconds: CGFloat = 0
     private var sleepZCooldown: CGFloat = 0
     private var sleepZsSpawned: Int = 0
+    private(set) var sleepStyle: CatSleepStyle = .loaf
+    private var sleepStyleDeck: [CatSleepStyle] = []
+    private var hasPickedStyleForCurrentNap = false
+    private(set) var isUserPetting: Bool = false
+    private var soloPlayWasUserTriggered: Bool = false
+    private var wasDeeplyNapping: Bool = false
+    static let wakeStretchDuration: CGFloat = 2.55
+    private(set) var wakeStretchTimer: CGFloat = 0
+    private var wakeStretchSprung: Bool = false
+    private(set) var downwardDogBlend: CGFloat = 0
+    private(set) var downwardDogPeakPulse: CGFloat = 0
 
     // Solo double-click / body-stroke playful interaction state
     private static let universalSoloPlayKinds: [SoloPlayKind] = [
-        .yarnBall, .pawLick, .bigStretch, .tailChase, .butterflyChase, .happyWave
+        .yarnBall, .pawLick, .bigStretch, .tailChase, .butterflyChase, .happyWave, .snackMunch, .makeBiscuits
     ]
     private static let christmasSoloPlayKinds: [SoloPlayKind] = [
         .noseSnowflake, .ornamentBat, .giftUnwrap
@@ -1007,6 +1102,43 @@ final class CatPhysics {
     private(set) var lastOwnKeyTime: CFTimeInterval = 0
     var isSoloPlaying: Bool { soloPlayTimer > 0.01 }
 
+    /// Effective inner half-width toward partner when sleeping in the active `sleepStyle` (with Duo outward mirroring & tucked inner tail).
+    var duoSleepingInnerHalfWidth: CGFloat {
+        let isBigChonk = (assignedCoat == .goldenDatou || assignedCoat == .silverShaded)
+        let isMedChonk = (assignedCoat == .exoticMimi || assignedCoat == .chinchillaYige || assignedCoat == .ragdollTagore)
+        let isSlimCoat = (assignedCoat == .devonRex || assignedCoat == .tabbyMittens || assignedCoat == .siamese)
+        switch sleepStyle {
+        case .loaf, .pawOverFace:
+            return assignedCoat.duoBodyHalfWidth * 0.96
+        case .curledBall:
+            return isBigChonk ? (assignedCoat == .goldenDatou ? 59.0 : 57.0) : (isMedChonk ? 55.5 : (isSlimCoat ? 48.0 : 53.5))
+        case .bellyUpSprawl:
+            return isBigChonk ? (assignedCoat == .goldenDatou ? 61.0 : 58.5) : (isMedChonk ? 57.0 : (isSlimCoat ? 49.5 : 55.5))
+        case .sideSleeper:
+            return isBigChonk ? (assignedCoat == .goldenDatou ? 58.0 : 56.0) : (isMedChonk ? 54.5 : (isSlimCoat ? 47.0 : 52.0))
+        }
+    }
+
+    /// Live inner half-width demand blending sitting, sleeping, belly-up, and downward-dog stretch postures.
+    var duoLiveInnerHalfWidth: CGFloat {
+        let sitW = assignedCoat.duoBodyHalfWidth
+        let lie = max(0, min(1, lieIntensity.value))
+        var width = sitW + (duoSleepingInnerHalfWidth - sitW) * lie
+        if bellyUpBlend > 0.01 {
+            let bellyW: CGFloat = (assignedCoat == .goldenDatou ? 60.0 : (assignedCoat == .devonRex ? 46.5 : max(sitW, 55.0)))
+            width = max(width, sitW + (bellyW - sitW) * bellyUpBlend)
+        }
+        if downwardDogBlend > 0.01 {
+            // Coat-aware inner reach in Duo Mode calibrated to scruff-drag girth tiers!
+            let isBigChonk = (assignedCoat == .goldenDatou || assignedCoat == .silverShaded)
+            let isMedChonk = (assignedCoat == .exoticMimi || assignedCoat == .chinchillaYige || assignedCoat == .ragdollTagore)
+            let isSlimCoat = (assignedCoat == .devonRex || assignedCoat == .tabbyMittens || assignedCoat == .siamese)
+            let stretchInnerW: CGFloat = isBigChonk ? 58.0 : (isMedChonk ? 55.5 : (isSlimCoat ? 49.0 : 54.0))
+            width = max(width, sitW * (1.0 - downwardDogBlend) + stretchInnerW * downwardDogBlend)
+        }
+        return width
+    }
+
     private var isPlushSleepyCoat: Bool {
         switch assignedCoat {
         case .silverShaded, .silverWuhua, .exoticMimi, .orangeWhite,
@@ -1040,6 +1172,19 @@ final class CatPhysics {
         isSyncingSettingsAccessory = false
     }
 
+    private var snackCheekPuffScale: CGFloat {
+        switch assignedCoat {
+        case .goldenDatou, .silverShaded, .chinchillaYige, .exoticMimi, .ragdollTagore:
+            return 1.00
+        case .silverWuhua, .orangeWhite:
+            return 0.94
+        case .devonRex, .tabbyMittens, .siamese:
+            return 0.74
+        case .tabbyNaonao, .blueWhiteGougou, .munchkinDobby, .classicBlack, .shorthair:
+            return 0.86
+        }
+    }
+
     private func activeSoloPlayCandidates(includeMilkee: Bool) -> [SoloPlayKind] {
         var kinds = Self.universalSoloPlayKinds
         let settings = CatSettings.shared
@@ -1051,7 +1196,7 @@ final class CatPhysics {
             }
         }
         if includeMilkee {
-            return [.snackMunch, .bellyUpCute] + kinds
+            return [.snackMunch, .bellyUpCute] + kinds.filter { $0 != .snackMunch }
         }
         return kinds
     }
@@ -1059,11 +1204,11 @@ final class CatPhysics {
     private func handleAssignedCoatChanged(from oldCoat: CatCoatTheme, to newCoat: CatCoatTheme) {
         if newCoat == .silverShaded {
             milkeeExclusiveIntroRemaining = 2
-            soloPlayQueue = [.snackMunch, .bellyUpCute] + activeSoloPlayCandidates(includeMilkee: false).shuffled()
+            soloPlayQueue = [.snackMunch, .bellyUpCute] + activeSoloPlayCandidates(includeMilkee: false).filter { $0 != .snackMunch }.shuffled()
             autonomousSoloPlayCooldown = CGFloat.random(in: 45.0...85.0)
         } else {
             milkeeExclusiveIntroRemaining = 0
-            soloPlayQueue.removeAll { $0 == .snackMunch || $0 == .bellyUpCute }
+            soloPlayQueue.removeAll { $0 == .bellyUpCute }
             if !(CatSettings.shared.effectiveChristmasActive && CatSettings.shared.christmasInteractions) {
                 soloPlayQueue.removeAll { Self.christmasSoloPlayKinds.contains($0) }
             }
@@ -1071,7 +1216,7 @@ final class CatPhysics {
                 let pool = activeSoloPlayCandidates(includeMilkee: false)
                 soloPlayQueue = [.yarnBall] + pool.filter { $0 != .yarnBall }.shuffled()
             }
-            if isSoloPlaying && (soloPlayKind == .snackMunch || soloPlayKind == .bellyUpCute) {
+            if isSoloPlaying && soloPlayKind == .bellyUpCute {
                 cancelSoloPlay()
             }
         }
@@ -1086,6 +1231,140 @@ final class CatPhysics {
         crossEyeAmount = 0
         noseSnowflakeShook = false
         giftPoppedChimePlayed = false
+        if wakeStretchTimer <= 0 {
+            downwardDogBlend = 0
+            downwardDogPeakPulse = 0
+        }
+    }
+
+    /// Deterministic helper for tests and contact-sheet visual audits.
+    func selectSleepStyleForTesting(_ style: CatSleepStyle) {
+        sleepStyle = style
+        hasPickedStyleForCurrentNap = true
+    }
+
+    /// Deterministic helper to preview or test the photo-accurate wake-up downward-dog stretch.
+    func triggerWakeDownwardDogStretchNow() {
+        sleepiness = 0
+        lieIntensity.target = 0
+        lieIntensity.value = 0
+        wasDeeplyNapping = false
+        isYawning = false
+        hasYawnedThisIdle = false
+        wakeStretchTimer = Self.wakeStretchDuration
+        wakeStretchSprung = false
+    }
+
+    /// Deterministic helper to preview or test the cute forgot-to-retract-tongue blep expression.
+    func triggerBlepForPreview(duration: CGFloat = 4.0) {
+        sleepiness = 0
+        lieIntensity.target = 0
+        lieIntensity.value = 0
+        wasDeeplyNapping = false
+        isYawning = false
+        hasYawnedThisIdle = false
+        dizzyTimer = 0
+        if isSoloPlaying {
+            cancelSoloPlay()
+        }
+        blepTimer = max(0.1, duration)
+        blepAmount = 1.0
+    }
+
+    /// Triggers the cozy all-coat fish-treat snack munch animation (4.6s) and wakes gently from sleep.
+    func triggerSnackMunch(userTriggered: Bool = true) {
+        if duoRole == .solo && !hasExplicitAssignedCoat {
+            applySettingsCoat(CatSettings.shared.coatTheme)
+        }
+        if duoRole == .solo && !hasExplicitAssignedHat {
+            applySettingsHat(CatSettings.shared.hat)
+        }
+        if duoRole == .solo && !hasExplicitAssignedAccessory {
+            applySettingsAccessory(CatSettings.shared.accessory)
+        }
+        wakeGently()
+        wakeStretchTimer = 0
+        downwardDogBlend = 0
+        downwardDogPeakPulse = 0
+        wasDeeplyNapping = false
+        lastLocalInteractTime = CACurrentMediaTime()
+        soloPlayWasUserTriggered = userTriggered
+        startSoloPlay(.snackMunch)
+        soloPlayDuration = 4.6
+        soloPlayTimer = 4.6
+        soloPlayElapsed = 0
+        snackMunchPhase = 0
+        snackMunchSparklesSpawned = false
+    }
+
+    /// Applies a subtle phase stagger (used by `DuoEngine.triggerDuoSnackParty` so buddies chew organically out of lockstep).
+    func applySnackMunchStagger(_ seconds: CGFloat) {
+        guard isSoloPlaying && soloPlayKind == .snackMunch else { return }
+        let clamped = max(0, min(soloPlayDuration * 0.4, seconds))
+        soloPlayElapsed = clamped
+        soloPlayTimer = max(0.1, soloPlayDuration - clamped)
+        snackMunchPhase = clamped * 11.0
+    }
+
+    /// Triggers soft rhythmic alternating paw kneading ("making biscuits") on the upper keyboard edge (3.6s).
+    func triggerMakeBiscuits(userTriggered: Bool = false) {
+        if duoRole == .solo && !hasExplicitAssignedCoat {
+            applySettingsCoat(CatSettings.shared.coatTheme)
+        }
+        if duoRole == .solo && !hasExplicitAssignedHat {
+            applySettingsHat(CatSettings.shared.hat)
+        }
+        if duoRole == .solo && !hasExplicitAssignedAccessory {
+            applySettingsAccessory(CatSettings.shared.accessory)
+        }
+        wakeGently()
+        wakeStretchTimer = 0
+        downwardDogBlend = 0
+        downwardDogPeakPulse = 0
+        wasDeeplyNapping = false
+        lastLocalInteractTime = CACurrentMediaTime()
+        soloPlayWasUserTriggered = userTriggered
+        startSoloPlay(.makeBiscuits)
+    }
+
+    var soloPlayEnvelope: CGFloat {
+        guard soloPlayTimer > 0.01 else { return 0 }
+        let fadeIn: CGFloat
+        let fadeOutStart: CGFloat
+        switch soloPlayKind {
+        case .happyWave:
+            fadeIn = 0.14
+            fadeOutStart = 0.72
+        case .bellyUpCute:
+            fadeIn = 0.10
+            fadeOutStart = (4.2 - 0.45) / 4.2
+        case .snackMunch:
+            fadeIn = 0.08
+            fadeOutStart = 0.86
+        default:
+            fadeIn = 0.10
+            fadeOutStart = 0.86
+        }
+        let p = soloPlayProgress
+        if p < fadeIn {
+            let u = p / fadeIn
+            return u * u * (3 - 2 * u)
+        } else if p > fadeOutStart {
+            let u = max(0, (1.0 - p) / (1.0 - fadeOutStart))
+            return u * u * (3 - 2 * u)
+        }
+        return 1.0
+    }
+
+    private func pickNextSleepStyle() {
+        if sleepStyleDeck.isEmpty {
+            var nextBatch = CatSleepStyle.allCases.shuffled()
+            if nextBatch.first == sleepStyle, nextBatch.count > 1 {
+                nextBatch.swapAt(0, nextBatch.count - 1)
+            }
+            sleepStyleDeck = nextBatch
+        }
+        sleepStyle = sleepStyleDeck.removeFirst()
     }
 
     // Recent key memory so fast single taps linger visibly (~140ms)
@@ -1098,7 +1377,8 @@ final class CatPhysics {
         let petClose = max(petHeadIntensity * 1.0, petBodyIntensity * 0.62)
         let snuggleClose = duoSnuggleSquint * 0.96
         let sleepClose = max(min(1.0, sleepiness * 1.15), min(1.0, yawnAmount * 1.05))
-        let baseClosure = min(1.0, max(blinkProgress, max(petClose, max(snuggleClose, sleepClose))))
+        let biscuitsClose = (isSoloPlaying && soloPlayKind == .makeBiscuits) ? soloPlayEnvelope * 0.42 : 0
+        let baseClosure = min(1.0, max(blinkProgress, max(petClose, max(snuggleClose, max(sleepClose, biscuitsClose)))))
         if assignedCoat == .goldenDatou {
             let isStartled = scruffDrag.value > 0.15
                 || huntIntensity.value > 0.25
@@ -1154,7 +1434,9 @@ final class CatPhysics {
             && huntIntensity.value <= 0.01 && scruffDrag.value <= 0.01 && scruffDizzyIntensity.value <= 0.01
             && angerIntensity.value <= 0.01 && dizzyIntensity.value <= 0.01
             && duoSnuggleSquint <= 0.01 && duoHuntBoost <= 0.01 && duoAngerBoost <= 0.01
+            && duoGroomLickPhase <= 0.005 && blepAmount < 0.005
             && duoPawOverride.left == nil && duoPawOverride.right == nil
+            && wakeStretchTimer <= 0.005 && downwardDogBlend <= 0.005
             && sleepiness >= 0.98 && lieIntensity.value >= 0.98
     }
 
@@ -1164,19 +1446,26 @@ final class CatPhysics {
     }
 
     var isBlissfulSquint: Bool {
-        (petBodyIntensity > 0.35 || duoSnuggleSquint > 0.25) && !isHappyClosedEyes
+        let biscuitsSquint = isSoloPlaying && soloPlayKind == .makeBiscuits && soloPlayEnvelope > 0.25
+        return (petBodyIntensity > 0.35 || duoSnuggleSquint > 0.25 || biscuitsSquint) && !isHappyClosedEyes
     }
 
     // MARK: - Input Hooks
 
     /// Gently wakes this buddy from sleep (used in duo mode when partner interacts or mouse clicks).
     func wakeGently() {
+        let wasNapping = wasDeeplyNapping || lieIntensity.value >= 0.72 || sleepiness >= 0.80
         if sleepiness > 0.15 {
             earTwitch.velocity += (duoRole == .right ? 2.4 : -2.4)
         }
         sleepiness = 0
         isYawning = false
         hasYawnedThisIdle = false
+        if wasNapping && !isScruffDragging && dizzyTimer <= 0 && !isSoloPlaying {
+            wasDeeplyNapping = false
+            wakeStretchTimer = Self.wakeStretchDuration
+            wakeStretchSprung = false
+        }
     }
 
     /// Triggered on solo double-click or body stroke: rotates through playful solo animations without repeats!
@@ -1209,7 +1498,7 @@ final class CatPhysics {
                 milkeeExclusiveIntroRemaining -= 1
             }
         } else {
-            soloPlayQueue.removeAll { $0 == .snackMunch || $0 == .bellyUpCute }
+            soloPlayQueue.removeAll { $0 == .bellyUpCute }
             if soloPlayQueue.isEmpty {
                 var nextBatch = activeSoloPlayCandidates(includeMilkee: false).shuffled()
                 if nextBatch.first == soloPlayKind, nextBatch.count > 1 {
@@ -1221,6 +1510,7 @@ final class CatPhysics {
 
         let kind = soloPlayQueue.removeFirst()
         lastLocalInteractTime = CACurrentMediaTime()
+        soloPlayWasUserTriggered = true
         startSoloPlay(kind)
     }
 
@@ -1242,6 +1532,7 @@ final class CatPhysics {
                 ?? .yarnBall
             lastSpontaneousUniversalKind = nextKind
         }
+        soloPlayWasUserTriggered = false
         startSoloPlay(nextKind)
     }
 
@@ -1263,6 +1554,10 @@ final class CatPhysics {
     /// Christmas blind box or taps the resting desk keepsake.
     func triggerGiftPounce(unwrapped: Bool, prize: ChristmasGiftPrize? = nil) {
         wakeGently()
+        wakeStretchTimer = 0
+        downwardDogBlend = 0
+        downwardDogPeakPulse = 0
+        wasDeeplyNapping = false
         lastLocalInteractTime = CACurrentMediaTime()
         if isSoloPlaying && (soloPlayKind == .giftUnwrap || soloPlayKind == .bellyUpCute) {
             cancelSoloPlay()
@@ -1341,10 +1636,25 @@ final class CatPhysics {
         pupilScale.target = excited ? 1.24 : 1.16
     }
 
+    /// Curious glance & happy ear perk toward a clicked festive desk prop (mini Christmas tree or hot cocoa mug).
+    func triggerDeskPropGlance(worldTarget: CGPoint) {
+        wakeGently()
+        lastLocalInteractTime = CACurrentMediaTime()
+        giftPounceLocalTarget = CGPoint(x: worldTarget.x - worldOffsetX, y: worldTarget.y)
+        giftPounceUnwrapped = false
+        giftPounceGlanceOnly = true
+        giftPounceDuration = 0.62
+        giftPounceTimer = giftPounceDuration
+        earTwitch.velocity += 3.2
+        bodySquash.velocity -= 0.9
+        pupilScale.target = 1.20
+    }
+
     private func startSoloPlay(_ kind: SoloPlayKind) {
         sleepiness = 0
         isYawning = false
         hasYawnedThisIdle = false
+        blepTimer = 0
         dizzyTimer = 0
         bigStretchSprung = false
         snackMunchSparklesSpawned = false
@@ -1367,6 +1677,7 @@ final class CatPhysics {
         case .happyWave:      soloPlayDuration = 2.0
         case .snackMunch:     soloPlayDuration = 3.6
         case .bellyUpCute:    soloPlayDuration = 4.2
+        case .makeBiscuits:   soloPlayDuration = 3.6
         case .noseSnowflake:  soloPlayDuration = 3.2
         case .ornamentBat:    soloPlayDuration = 3.8
         case .giftUnwrap:     soloPlayDuration = 4.0
@@ -1452,6 +1763,11 @@ final class CatPhysics {
                 ))
             }
 
+        case .makeBiscuits:
+            bodySquash.velocity -= 0.7
+            earTwitch.velocity += 1.6
+            petBodyIntensity = max(petBodyIntensity, 0.52)
+
         case .noseSnowflake:
             earTwitch.velocity += 2.2
 
@@ -1527,9 +1843,16 @@ final class CatPhysics {
             accessoryJigglePhase = max(accessoryJigglePhase, 0.28)
         }
 
-        // Wake up immediately & roll smoothly upright if typing interrupts bellyUpCute
+        // Wake up immediately & roll smoothly upright if typing interrupts bellyUpCute or wake stretch
         sleepiness = 0
-        if isSoloPlaying && soloPlayKind == .bellyUpCute && soloPlayTimer > 0.45 {
+        wasDeeplyNapping = false
+        blepTimer = 0
+        if wakeStretchTimer > 0.22 {
+            wakeStretchTimer = 0.22
+        }
+        if isSoloPlaying && soloPlayKind == .makeBiscuits {
+            cancelSoloPlay()
+        } else if isSoloPlaying && soloPlayKind == .bellyUpCute && soloPlayTimer > 0.45 {
             soloPlayTimer = 0.45
             soloPlayElapsed = max(soloPlayElapsed, soloPlayDuration - 0.45)
         }
@@ -1583,8 +1906,14 @@ final class CatPhysics {
             scruffDragDx = dragDx
             scruffDragDy = dragDy
             sleepiness = 0
+            wasDeeplyNapping = false
+            wakeStretchTimer = 0
+            downwardDogBlend = 0
+            downwardDogPeakPulse = 0
             dizzyTimer = 0
             fastMouseDuration = 0
+            blepTimer = 0
+            sustainedPetDuration = 0
             if isSoloPlaying {
                 cancelSoloPlay()
             }
@@ -1694,6 +2023,7 @@ final class CatPhysics {
         lastPetTime = now
         lastLocalInteractTime = now
         petCursorCanvasPos = canvasPoint
+        isUserPetting = true
         sleepiness = 0
 
         let energy = min(delta / 26.0, 0.35)
@@ -1789,39 +2119,33 @@ final class CatPhysics {
         let curLastMouseClick = scripted?.lastMouseClickTime ?? engine.lastMouseClickTime
         let curLastKeyTime = scripted?.lastKeyActivityTime ?? engine.lastKeyActivityTime
 
+        let hasActiveRoleKeys: Bool = {
+            if duoRole == .solo {
+                return !activeKeys.isEmpty
+            }
+            return activeKeys.contains { k in
+                if k.visualKey == .space {
+                    return duoAssignedSpace
+                }
+                return duoRole == .left ? k.prefersLeftPaw : !k.prefersLeftPaw
+            }
+        }()
+
+        // Immediately cancel keyboard kneading (.makeBiscuits) as soon as any role key is pressed!
+        if hasActiveRoleKeys && isSoloPlaying && soloPlayKind == .makeBiscuits {
+            cancelSoloPlay()
+        }
+
         // 1. Solo play timer & prop simulation + graceful petting decay
+        let wasSoloPlaying = soloPlayTimer > 0.01
+        let previousSoloKind = soloPlayKind
         if soloPlayTimer > 0 {
             soloPlayElapsed += dt
             soloPlayTimer = max(0, soloPlayTimer - dt)
         }
+        let finishedPawLick = wasSoloPlaying && soloPlayTimer <= 0.01 && previousSoloKind == .pawLick
         let soloProgress: CGFloat = soloPlayTimer > 0.01 ? soloPlayProgress : 0
-        let soloEnv: CGFloat = {
-            guard soloPlayTimer > 0.01 else { return 0 }
-            let fadeIn: CGFloat
-            let fadeOutStart: CGFloat
-            switch soloPlayKind {
-            case .happyWave:
-                fadeIn = 0.14
-                fadeOutStart = 0.72
-            case .bellyUpCute:
-                fadeIn = 0.10
-                fadeOutStart = (4.2 - 0.45) / 4.2
-            case .snackMunch:
-                fadeIn = 0.08
-                fadeOutStart = 0.86
-            default:
-                fadeIn = 0.10
-                fadeOutStart = 0.86
-            }
-            if soloProgress < fadeIn {
-                let u = soloProgress / fadeIn
-                return u * u * (3 - 2 * u)
-            } else if soloProgress > fadeOutStart {
-                let u = max(0, (1.0 - soloProgress) / (1.0 - fadeOutStart))
-                return u * u * (3 - 2 * u)
-            }
-            return 1.0
-        }()
+        let soloEnv: CGFloat = soloPlayEnvelope
 
         if giftPounceTimer > 0 {
             giftPounceTimer = max(0, giftPounceTimer - dt)
@@ -1896,7 +2220,7 @@ final class CatPhysics {
                 } else {
                     puffEnv = 1.0
                 }
-                snackCheekPuff = max(0, min(1, puffEnv * (0.76 + 0.24 * chewPulse)))
+                snackCheekPuff = max(0, min(1, puffEnv * (0.76 + 0.24 * chewPulse) * snackCheekPuffScale))
 
                 if soloProgress >= 0.78 && !snackMunchSparklesSpawned {
                     snackMunchSparklesSpawned = true
@@ -1977,7 +2301,9 @@ final class CatPhysics {
                 snackCheekPuff = 0
                 if soloProgress >= 0.48 && !giftPoppedChimePlayed {
                     giftPoppedChimePlayed = true
-                    KeySoundEngine.shared.playHolidayChime(.giftUnwrap)
+                    if soloPlayWasUserTriggered {
+                        KeySoundEngine.shared.playHolidayChime(.giftUnwrap)
+                    }
                     earTwitch.velocity += 4.8
                     bodySquash.velocity -= 1.6
                     headOffsetY.velocity -= 18
@@ -1996,6 +2322,10 @@ final class CatPhysics {
                         ))
                     }
                 }
+            case .makeBiscuits:
+                bellyUpBlend = 0
+                snackMunchPhase = 0
+                snackCheekPuff = 0
             default:
                 bellyUpBlend = 0
                 snackMunchPhase = 0
@@ -2013,24 +2343,50 @@ final class CatPhysics {
         }
 
         if now - lastPetTime > 0.28 {
+            let wasUserPetting = isUserPetting
+            if now - lastPetTime > 0.35 {
+                isUserPetting = false
+            }
+            if wasUserPetting && !isUserPetting {
+                let hadSustainedPet = sustainedPetDuration >= 1.2
+                sustainedPetDuration = 0
+                if hadSustainedPet
+                    && !hasActiveRoleKeys
+                    && !isSoloPlaying
+                    && !isDuoInteractionActive
+                    && !isScruffDragging
+                    && dizzyTimer <= 0
+                    && sleepiness < 0.30
+                    && scripted == nil
+                    && Double.random(in: 0..<1) < 0.35 {
+                    triggerMakeBiscuits(userTriggered: false)
+                }
+            }
             let headDecayRate: CGFloat = (soloPlayTimer > 0.65 && soloPlayKind == .happyWave) ? 0.35 : 1.4
             petHeadIntensity = max(0, petHeadIntensity - dt * headDecayRate)
             petBodyIntensity = max(0, petBodyIntensity - dt * 1.2)
             if petHeadIntensity < 0.05 && petBodyIntensity < 0.05 {
                 isCurrentlyPetting = false
+                isUserPetting = false
                 petStrokeAccumulator = 0
+                sustainedPetDuration = 0
             }
-        } else if (petHeadIntensity > 0.55 || petBodyIntensity > 0.55) {
-            petSparkleCooldown -= dt
-            if petSparkleCooldown <= 0 {
-                petSparkleCooldown = 0.42
-                let sx = CatPhysics.seatAnchor.x + CGFloat.random(in: -44...44)
-                let sy = 88 + CGFloat.random(in: -14...18)
-                sparkles.append(PurrSparkle(
-                    position: CGPoint(x: sx, y: sy),
-                    velocity: CGPoint(x: CGFloat.random(in: -10...10), y: -24),
-                    isSleepZ: false
-                ))
+        } else {
+            if isUserPetting && (petHeadIntensity > 0.35 || petBodyIntensity > 0.35) {
+                sustainedPetDuration += dt
+            }
+            if petHeadIntensity > 0.55 || petBodyIntensity > 0.55 {
+                petSparkleCooldown -= dt
+                if petSparkleCooldown <= 0 {
+                    petSparkleCooldown = 0.42
+                    let sx = CatPhysics.seatAnchor.x + CGFloat.random(in: -44...44)
+                    let sy = 88 + CGFloat.random(in: -14...18)
+                    sparkles.append(PurrSparkle(
+                        position: CGPoint(x: sx, y: sy),
+                        velocity: CGPoint(x: CGFloat.random(in: -10...10), y: -24),
+                        isSleepZ: false
+                    ))
+                }
             }
         }
         if isSoloPlaying && (soloPlayKind == .pawLick || soloPlayKind == .snackMunch) && soloEnv > 0.05 {
@@ -2041,23 +2397,13 @@ final class CatPhysics {
         let lastAnyActivity = max(curLastKeyTime, max(curLastMouseMove, lastPetTime))
         let globalIdleSeconds: CGFloat = lastAnyActivity > 0 ? CGFloat(max(0, now - lastAnyActivity)) : 0
         let idleSeconds: CGFloat = roleIdleOverrideSeconds ?? globalIdleSeconds
-        let hasActiveRoleKeys: Bool = {
-            if duoRole == .solo {
-                return !activeKeys.isEmpty
-            }
-            return activeKeys.contains { k in
-                if k.visualKey == .space {
-                    return duoAssignedSpace
-                }
-                return duoRole == .left ? k.prefersLeftPaw : !k.prefersLeftPaw
-            }
-        }()
+        lastIdleSeconds = idleSeconds
 
-        // Coat-personality yawn/sleep onset so buddies never yawn or fall asleep on the exact same frame!
-        let roleSleepStagger: CGFloat = (duoRole == .right) ? 1.8 : 0.0
-        let yawnOnsetSeconds: CGFloat = (isPlushSleepyCoat ? 38.0 : 54.0) + roleSleepStagger
-        let sleepOnsetSeconds: CGFloat = (isPlushSleepyCoat ? 42.0 : 58.0) + roleSleepStagger
-        let sleepRampDuration: CGFloat = 34.0 // 42s -> 76s for plush; 58s -> 92s for agile
+        // Coat-personality yawn/sleep onset (3 min plush / 4 min agile) so buddies nap naturally without sleeping too often!
+        let roleSleepStagger: CGFloat = (duoRole == .right) ? 6.0 : 0.0
+        let yawnOnsetSeconds: CGFloat = (isPlushSleepyCoat ? 175.0 : 235.0) + roleSleepStagger
+        let sleepOnsetSeconds: CGFloat = (isPlushSleepyCoat ? 180.0 : 240.0) + roleSleepStagger
+        let sleepRampDuration: CGFloat = 30.0 // 180s -> 210s for plush; 240s -> 270s for agile
 
         // Spontaneous autonomous solo-play trigger for ALL coats (45...85s cooldown, gated by mutual exclusion!)
         if !isSoloPlaying && sleepiness < 0.5 && scripted == nil {
@@ -2077,6 +2423,7 @@ final class CatPhysics {
                 }
             }
         }
+        var finishedYawn = false
         if !hasActiveRoleKeys && idleSeconds > yawnOnsetSeconds && !isYawning && !hasYawnedThisIdle {
             isYawning = true
             hasYawnedThisIdle = true
@@ -2099,6 +2446,7 @@ final class CatPhysics {
             } else {
                 yawnAmount = 0
                 isYawning = false
+                finishedYawn = true
             }
         } else {
             yawnAmount = max(0, yawnAmount - dt * 4.0)
@@ -2113,6 +2461,13 @@ final class CatPhysics {
             if targetSleep >= 1.0 && sleepiness > 0.985 {
                 sleepiness = 1.0
             }
+            if sleepiness >= 0.58 && !hasPickedStyleForCurrentNap {
+                hasPickedStyleForCurrentNap = true
+                pickNextSleepStyle()
+            }
+            if sleepiness >= 0.80 || lieIntensity.value >= 0.72 {
+                wasDeeplyNapping = true
+            }
             if sleepiness >= 0.8 && sleepiness < 0.97 && sleepZsSpawned < 2 {
                 sleepZCooldown -= dt
                 if sleepZCooldown <= 0 {
@@ -2126,12 +2481,59 @@ final class CatPhysics {
                 }
             }
         } else {
+            if wasDeeplyNapping {
+                wasDeeplyNapping = false
+                if !hasActiveRoleKeys && !isScruffDragging && dizzyTimer <= 0 && !isSoloPlaying {
+                    wakeStretchTimer = Self.wakeStretchDuration
+                    wakeStretchSprung = false
+                }
+            }
             sleepiness = max(0, sleepiness - dt * 5.0)
             if sleepiness < 0.5 {
                 sleepZsSpawned = 0
                 sleepZCooldown = 0
             }
+            if sleepiness < 0.12 {
+                hasPickedStyleForCurrentNap = false
+            }
         }
+
+        // 2a. Wake-Up Downward-Dog Stretch (exclusive to waking from deep sleep — never during interactive solo play!)
+        if hasActiveRoleKeys || isScruffDragging || dizzyTimer > 0 {
+            if isScruffDragging || dizzyTimer > 0 {
+                wakeStretchTimer = 0
+            } else if wakeStretchTimer > 0.22 {
+                wakeStretchTimer = 0.22
+            }
+        }
+        var targetDownDogBlend: CGFloat = 0
+        var targetDownDogPulse: CGFloat = 0
+        if wakeStretchTimer > 0 {
+            wakeStretchTimer = max(0, wakeStretchTimer - dt)
+            let p = max(0, min(1, 1.0 - wakeStretchTimer / Self.wakeStretchDuration))
+            if p < 0.18 {
+                let u = p / 0.18
+                targetDownDogBlend = u * u * (3.0 - 2.0 * u)
+            } else if p < 0.74 {
+                targetDownDogBlend = 1.0
+                targetDownDogPulse = sin(((p - 0.18) / 0.56) * .pi)
+            } else {
+                let u = max(0, (1.0 - p) / 0.26)
+                targetDownDogBlend = u * u * (3.0 - 2.0 * u)
+                if !wakeStretchSprung && p >= 0.76 {
+                    wakeStretchSprung = true
+                    earTwitch.velocity += 3.2
+                    bodySquash.velocity -= 1.1
+                }
+            }
+            if wakeStretchTimer <= 0.0001 {
+                wakeStretchTimer = 0
+                targetDownDogBlend = 0
+                targetDownDogPulse = 0
+            }
+        }
+        downwardDogBlend = targetDownDogBlend
+        downwardDogPeakPulse = targetDownDogPulse
 
         // 2b. Fast Mouse Movement -> Hunting / Stalking Mode (dilated round boba pupils + low crouch!)
         // Sustained > 10s of rapid mouse shaking -> Dizzy spiral eyes & slump beside keyboard!
@@ -2242,6 +2644,37 @@ final class CatPhysics {
             ? min(1.0, (sleepiness - 0.65) / 0.30) : 0.0
         lieIntensity.step(dt: dt, stiffness: 55, damping: 14)
         let lie = max(0, min(1, lieIntensity.value))
+
+        // Blep (忘收小舌头发呆): ~40% natural trigger right after .pawLick or pre-sleep yawn while awake
+        if (finishedPawLick || (finishedYawn && sleepiness < 0.45))
+            && !hasActiveRoleKeys
+            && !isUserPetting
+            && !isScruffDragging
+            && dizzyTimer <= 0
+            && !isSoloPlaying
+            && sleepiness <= 0.35
+            && lie <= 0.25 {
+            if Double.random(in: 0..<1) < 0.40 {
+                blepTimer = CGFloat.random(in: 3.4...5.2)
+            }
+        }
+        let cancelBlep = hasActiveRoleKeys
+            || isUserPetting
+            || isScruffDragging
+            || dizzyTimer > 0
+            || isSoloPlaying
+            || isYawning
+            || sleepiness > 0.35
+            || lie > 0.25
+        if cancelBlep {
+            blepTimer = 0
+            blepAmount = max(0, blepAmount - dt * 9.0)
+        } else if blepTimer > 0 {
+            blepTimer = max(0, blepTimer - dt)
+            blepAmount = min(1.0, blepAmount + dt * 6.5)
+        } else if blepAmount > 0 {
+            blepAmount = max(0, blepAmount - dt * 6.5)
+        }
 
         // Episodic anger: >= 3.0s sustained kpm >= 260 -> 4.2s burst -> 24...32s cooldown (petHead drains 2.6x faster!)
         if angerCooldown > 0 {
@@ -2425,7 +2858,7 @@ final class CatPhysics {
                     if duoRole == .left {
                         let anchorX = CatPhysics.seatAnchor.x + duoBodyShiftOffset
                         let baseLocalX = CatPhysics.trackpadBaseCenter.x + localKeyOffsetX
-                        targetDx = max((anchorX - 96.0) - baseLocalX, min((anchorX - 30.0) - baseLocalX, targetDx))
+                        targetDx = max((anchorX - 96.0) - baseLocalX, min((anchorX - 14.0) - baseLocalX, targetDx))
                     }
                     mouseOffset.target = CGPoint(x: targetDx, y: targetDy)
                     mouseOffset.step(dt: dt, stiffness: 210, damping: 23)
@@ -2572,6 +3005,13 @@ final class CatPhysics {
                 leftPaw.target = CGPoint(
                     x: CatPhysics.leftPawRest.x - 6.0 * soloEnv,
                     y: CatPhysics.leftPawRest.y - (42.0 + sin(time * 6.5) * 8.0) * soloEnv
+                )
+                leftPawTyping = true
+            case .makeBiscuits:
+                let kneadL = sin(soloPlayElapsed * 4.4)
+                leftPaw.target = CGPoint(
+                    x: CatPhysics.leftPawRest.x + (1.6 * kneadL) * soloEnv,
+                    y: CatPhysics.leftPawRest.y + (3.0 + 3.8 * kneadL) * soloEnv
                 )
                 leftPawTyping = true
             case .noseSnowflake:
@@ -2761,6 +3201,13 @@ final class CatPhysics {
                     y: CatPhysics.rightPawRest.y - (42.0 - sin(time * 6.5) * 8.0) * soloEnv
                 )
                 rightPawTyping = true
+            case .makeBiscuits:
+                let kneadR = sin(soloPlayElapsed * 4.4 + .pi)
+                rightPaw.target = CGPoint(
+                    x: CatPhysics.rightPawRest.x - (1.6 * kneadR) * soloEnv,
+                    y: CatPhysics.rightPawRest.y + (3.0 + 3.8 * kneadR) * soloEnv
+                )
+                rightPawTyping = true
             case .noseSnowflake:
                 rightPaw.target = CatPhysics.rightPawRest
                 rightPawTyping = false
@@ -2867,7 +3314,16 @@ final class CatPhysics {
             } else if soloPlayKind == .snackMunch {
                 tailCurl.target = 10.0 * soloEnv
                 tailAgility.target = max(tailAgility.target, 0.55 * soloEnv)
+            } else if soloPlayKind == .makeBiscuits {
+                tailCurl.target = 12.0 * soloEnv
+                tailAgility.target = max(tailAgility.target, 0.35 * soloEnv)
             }
+        }
+        if abs(duoTailCurlBoost) > 0.01 {
+            tailCurl.target += duoTailCurlBoost
+        }
+        if duoTailAgilityBoost > 0.01 {
+            tailAgility.target = max(tailAgility.target, duoTailAgilityBoost)
         }
         tailFlick.step(dt: dt, stiffness: 150, damping: 12)
         tailCurl.step(dt: dt, stiffness: 135, damping: 10.5)
@@ -2911,6 +3367,8 @@ final class CatPhysics {
             let u = min(1.0, soloProgress / 0.25)
             let ease = u * u * (3 - 2 * u)
             targetBodySquash = 1.0 - 0.24 * ease
+        } else if isSoloPlaying && soloPlayKind == .makeBiscuits && soloEnv > 0.01 {
+            targetBodySquash -= (0.03 + abs(sin(soloPlayElapsed * 4.4)) * 0.028) * soloEnv
         }
         bodySquash.target = targetBodySquash
 
@@ -2938,6 +3396,8 @@ final class CatPhysics {
                 soloHeadY = (2.5 + sin(snackMunchPhase) * 1.8) * soloEnv
             case .bellyUpCute:
                 soloHeadY = 4.0 * soloEnv
+            case .makeBiscuits:
+                soloHeadY = (2.2 + abs(sin(soloPlayElapsed * 4.4)) * 1.4) * soloEnv
             case .noseSnowflake:
                 soloHeadY = (soloProgress < 0.68 ? -2.2 : 0.8) * soloEnv
             case .ornamentBat:
@@ -2952,8 +3412,12 @@ final class CatPhysics {
             headOffsetY.target = ((leftPawTyping || rightPawTyping) ? 3.5 : (sleepiness * 5.0 + hunt * 10.5))
                 - scruff * 10.0 + musicNodY + soloHeadY
         }
-        earFold.target = max(petHeadIntensity * 0.7, petBodyIntensity * 0.45) + sleepiness * 0.25 - hunt * 0.18
+        var targetEarFold = max(petHeadIntensity * 0.7, petBodyIntensity * 0.45) + sleepiness * 0.25 - hunt * 0.18
             + scruff * 0.35 + anger * 0.45 + dizzy * 0.35 + duoEarFoldBoost
+        if isSoloPlaying && soloPlayKind == .makeBiscuits && soloEnv > 0.01 {
+            targetEarFold = max(targetEarFold, 0.52 * soloEnv)
+        }
+        earFold.target = targetEarFold
         earTwitch.target = 0
 
         bodyShiftX.step(dt: dt, stiffness: 140, damping: 18)
@@ -3058,6 +3522,11 @@ final class CatPhysics {
                 headPitch.target = -0.08 * soloEnv
                 soloTiltOverride = sin(soloPlayElapsed * 2.8) * 0.14 * soloEnv
                 soloEyeGazeOverride = CGPoint(x: sin(soloPlayElapsed * 2.4) * 0.16 * soloEnv, y: -0.05 * soloEnv)
+            case .makeBiscuits:
+                headYaw.target = sin(soloPlayElapsed * 2.2) * 0.08 * soloEnv
+                headPitch.target = 0.22 * soloEnv
+                soloTiltOverride = sin(soloPlayElapsed * 4.4) * 0.065 * soloEnv
+                soloEyeGazeOverride = CGPoint(x: 0, y: 0.26 * soloEnv)
             case .noseSnowflake:
                 if soloProgress < 0.68 {
                     headYaw.target = 0
@@ -3146,12 +3615,19 @@ final class CatPhysics {
         // Subtle natural head roll coupled to head turning (curious tilt / locked-on hunt / music sway / solo play!)
         let musicSway = musicVibe > 0.05 ? sin(musicBeatPhase) * 0.065 * musicVibe : 0
         let soloTilt = (soloEnv > 0.01 && soloPlayKind == .happyWave) ? sin(soloProgress * .pi * 4.0) * 0.16 * soloEnv : 0
+        let baseHeadTilt = bodyTilt.target * 0.45 + headYaw.value * (0.11 + hunt * 0.05) - headYaw.value * headPitch.value * 0.04 + lie * 0.12 + musicSway + soloTilt
         if let tiltOverride = duoHeadTiltOverride {
             headTilt.target = tiltOverride
         } else if let soloTiltTarget = soloTiltOverride {
             headTilt.target = soloTiltTarget
         } else if now - lastPetTime > 0.28 {
-            headTilt.target = bodyTilt.target * 0.45 + headYaw.value * (0.11 + hunt * 0.05) - headYaw.value * headPitch.value * 0.04 + lie * 0.12 + musicSway + soloTilt
+            if sleepStyle == .pawOverFace && lie > 0.52 && dizzy < 0.08 && !isSoloPlaying {
+                let pawBlend = max(0, min(1, (lie - 0.52) / 0.34))
+                let cozyTilt: CGFloat = (duoRole == .left ? -0.17 : 0.17)
+                headTilt.target = baseHeadTilt * (1.0 - pawBlend) + cozyTilt * pawBlend
+            } else {
+                headTilt.target = baseHeadTilt
+            }
         }
         headTilt.step(dt: dt, stiffness: 130, damping: 16)
 

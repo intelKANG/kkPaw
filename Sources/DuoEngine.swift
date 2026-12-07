@@ -9,6 +9,8 @@ enum DuoInteractionKind: Equatable {
     case snuggle
     case playFight
     case boopPlay
+    case mutualGroom
+    case syncTilt
     case snowballToss
 }
 
@@ -65,6 +67,7 @@ final class DuoEngine {
     private var sparkCooldown: CGFloat = 0
     private var boopHeartSpawned: Bool = false
     private var boopTwitchCount: Int = 0
+    private var syncTiltHeartsSpawned: Int = 0
     private var snowballFirstLaunched: Bool = false
     private var snowballReturnLaunched: Bool = false
     private var snowballFirstImpactReacted: Bool = false
@@ -289,6 +292,52 @@ final class DuoEngine {
         triggerInteraction(preferPartner: nil)
     }
 
+    /// Triggers a synchronized fish-treat snack party: in Duo Mode cancels any active Duo interaction
+    /// and feeds both buddies (with a subtle ~0.15s stagger on rightPhysics); in Solo Mode feeds leftPhysics.
+    func triggerDuoSnackParty() {
+        let now = CACurrentMediaTime()
+        let settings = CatSettings.shared
+        leftPhysics.applySettingsCoat(settings.coatTheme)
+        leftPhysics.applySettingsHat(settings.hat)
+        leftPhysics.applySettingsAccessory(settings.accessory)
+        leftLastActiveTime = now
+
+        guard settings.duoMode else {
+            leftPhysics.duoRole = .solo
+            leftPhysics.soloSideSign = 0
+            leftPhysics.triggerSnackMunch(userTriggered: true)
+            return
+        }
+
+        rightPhysics.applySettingsCoat(settings.partnerCoatTheme)
+        rightPhysics.applySettingsHat(settings.partnerHat)
+        rightPhysics.applySettingsAccessory(settings.partnerAccessory)
+        if interactionKind != .none {
+            cancelActiveInteraction()
+        }
+        rightLastActiveTime = now
+        leftPhysics.triggerSnackMunch(userTriggered: true)
+        rightPhysics.triggerSnackMunch(userTriggered: true)
+        rightPhysics.applySnackMunchStagger(0.15)
+    }
+
+    /// Deterministic helper to trigger a specific Duo interaction (used for QA & visual audits).
+    func triggerInteraction(_ kind: DuoInteractionKind, instigatorIsLeft: Bool = true) {
+        let settings = CatSettings.shared
+        leftPhysics.applySettingsCoat(settings.coatTheme)
+        rightPhysics.applySettingsCoat(settings.partnerCoatTheme)
+        leftPhysics.applySettingsHat(settings.hat)
+        rightPhysics.applySettingsHat(settings.partnerHat)
+        leftPhysics.applySettingsAccessory(settings.accessory)
+        rightPhysics.applySettingsAccessory(settings.partnerAccessory)
+
+        guard kind != .none else {
+            cancelActiveInteraction()
+            return
+        }
+        startInteraction(kind, instigatorIsLeft: instigatorIsLeft)
+    }
+
     func triggerInteraction(preferPartner: Bool? = nil) {
         let now = CACurrentMediaTime()
         let settings = CatSettings.shared
@@ -343,14 +392,14 @@ final class DuoEngine {
         let freq = settings.duoFrequency
         var allKinds: [DuoInteractionKind]
         if freq == .quiet {
-            // Keep quiet coding peaceful: prefer .snuggle / .boopPlay over .playFight
+            // Keep quiet coding peaceful: prefer gentle social interactions over .playFight
             if automatic || Double.random(in: 0..<1) < 0.80 {
-                allKinds = [.snuggle, .boopPlay]
+                allKinds = [.snuggle, .boopPlay, .mutualGroom, .syncTilt]
             } else {
-                allKinds = [.snuggle, .boopPlay, .playFight]
+                allKinds = [.snuggle, .boopPlay, .mutualGroom, .syncTilt, .playFight]
             }
         } else {
-            allKinds = [.snuggle, .playFight, .boopPlay]
+            allKinds = [.snuggle, .playFight, .boopPlay, .mutualGroom, .syncTilt]
         }
         if settings.effectiveChristmasActive && settings.christmasInteractions {
             allKinds.append(.snowballToss)
@@ -360,7 +409,7 @@ final class DuoEngine {
         startInteraction(chosen)
     }
 
-    private func startInteraction(_ kind: DuoInteractionKind) {
+    private func startInteraction(_ kind: DuoInteractionKind, instigatorIsLeft forcedInstigator: Bool? = nil) {
         if leftPhysics.isSoloPlaying {
             leftPhysics.cancelSoloPlay()
         }
@@ -378,11 +427,12 @@ final class DuoEngine {
         sparkCooldown = 0
         boopHeartSpawned = false
         boopTwitchCount = 0
+        syncTiltHeartsSpawned = 0
         snowballFirstLaunched = false
         snowballReturnLaunched = false
         snowballFirstImpactReacted = false
         snowballReturnImpactReacted = false
-        instigatorIsLeft = Bool.random()
+        instigatorIsLeft = forcedInstigator ?? Bool.random()
         let freq = CatSettings.shared.duoFrequency
         lastObservedFrequency = freq
         nextAutoInteractionTimer = Self.randomCooldown(for: freq)
@@ -391,6 +441,8 @@ final class DuoEngine {
         case .snuggle:      interactionDuration = 3.8
         case .playFight:    interactionDuration = 4.2
         case .boopPlay:     interactionDuration = 3.2
+        case .mutualGroom:  interactionDuration = 3.8
+        case .syncTilt:     interactionDuration = 3.4
         case .snowballToss: interactionDuration = 3.6
         case .none:         interactionDuration = 0
         }
@@ -404,6 +456,7 @@ final class DuoEngine {
         interactionElapsed = 0
         interactionProgress = 0
         interactionDuration = 0
+        syncTiltHeartsSpawned = 0
         snowballFirstLaunched = false
         snowballReturnLaunched = false
         snowballFirstImpactReacted = false
@@ -422,6 +475,9 @@ final class DuoEngine {
         physics.duoAngerBoost = 0
         physics.duoHuntBoost = 0
         physics.duoSnuggleSquint = 0
+        physics.duoGroomLickPhase = 0
+        physics.duoTailCurlBoost = 0
+        physics.duoTailAgilityBoost = 0
         physics.duoSuppressPointerRest = false
     }
 
@@ -534,16 +590,23 @@ final class DuoEngine {
                 applyActiveInteraction(dt: dt, spacing: S)
             }
         } else {
-            // Snuggle nap: lean inward dynamically (`contactSpacing = 54`) while curled up sleepy together!
+            // Coat- & pose-aware Snuggle Nap + dynamic pose anti-occlusion separation!
             let minSleep = min(leftPhysics.sleepiness, rightPhysics.sleepiness)
             if minSleep > 0.65 {
-                let contactSpacing: CGFloat = 54.0
-                let travel = max(0, (S - contactSpacing) * 0.5)
+                let contactSpacing = leftPhysics.duoSleepingInnerHalfWidth + rightPhysics.duoSleepingInnerHalfWidth + 10.0
+                let travel = max(-18.0, (S - contactSpacing) * 0.5)
                 let napBlend = min(1.0, (minSleep - 0.65) / 0.30)
                 leftPhysics.duoBodyShiftOffset = travel * napBlend
                 rightPhysics.duoBodyShiftOffset = -travel * napBlend
                 if !pointerActivelyMoving {
                     leftPhysics.duoSuppressPointerRest = true
+                }
+            } else {
+                let minSafeGap = leftPhysics.duoLiveInnerHalfWidth + rightPhysics.duoLiveInnerHalfWidth + 4.0
+                if S < minSafeGap {
+                    let outwardShift = min(18.0, (minSafeGap - S) * 0.5)
+                    leftPhysics.duoBodyShiftOffset = -outwardShift
+                    rightPhysics.duoBodyShiftOffset = outwardShift
                 }
             }
 
@@ -666,8 +729,11 @@ final class DuoEngine {
             break
 
         case .snuggle:
-            // 3.8s: lean inward cheek-to-cheek (`contactSpacing = 54`), blissful squint, warm pink hearts at `midX`
-            let contactSpacing: CGFloat = 54.0
+            // 3.8s: lean inward cheek-to-cheek (coat-aware so chubby cheeks nuzzle gently without covering eyes!)
+            let contactSpacing = max(
+                58.0,
+                leftPhysics.assignedCoat.duoCheekHalfWidth + rightPhysics.assignedCoat.duoCheekHalfWidth - 12.0
+            )
             let travel = max(0, (S - contactSpacing) * 0.5)
             let env = smoothEnvelope(p, fadeIn: 0.16, fadeOut: 0.22)
             leftPhysics.duoBodyShiftOffset = travel * env
@@ -694,9 +760,11 @@ final class DuoEngine {
             }
 
         case .playFight:
-            // 4.2s: hop inward to `contactSpacing = 76`, instigator rapid-fire baps partner's cheek,
-            // victim flattens ears/dodges & slaps back, comic golden starburst sparks pop at `midX`!
-            let contactSpacing: CGFloat = 76.0
+            // 4.2s: hop inward to coat-aware play-fight contact spacing so chubby bodies don't overlap mid-slap!
+            let contactSpacing = max(
+                78.0,
+                leftPhysics.assignedCoat.duoBodyHalfWidth + rightPhysics.assignedCoat.duoBodyHalfWidth - 16.0
+            )
             let travel = max(0, (S - contactSpacing) * 0.5)
             let hopEnv = smoothEnvelope(p, fadeIn: 0.16, fadeOut: 0.14)
             let instigator = instigatorIsLeft ? leftPhysics : rightPhysics
@@ -780,8 +848,11 @@ final class DuoEngine {
             }
 
         case .boopPlay:
-            // 3.2s: lean inward to `contactSpacing = 78`, gently poke partner's shoulder & tilt head curiously
-            let contactSpacing: CGFloat = 78.0
+            // 3.2s: lean inward to coat-aware boop spacing, gently poke partner's shoulder & tilt head curiously
+            let contactSpacing = max(
+                80.0,
+                leftPhysics.assignedCoat.duoBodyHalfWidth + rightPhysics.assignedCoat.duoBodyHalfWidth - 12.0
+            )
             let travel = max(0, (S - contactSpacing) * 0.5)
             let poker = instigatorIsLeft ? leftPhysics : rightPhysics
             let partner = instigatorIsLeft ? rightPhysics : leftPhysics
@@ -822,6 +893,99 @@ final class DuoEngine {
                         spawnHeart(at: CGPoint(x: midX, y: 128))
                     }
                 }
+            }
+
+        case .mutualGroom:
+            // 3.8s: coat-aware safe approach + 3 affectionate rhythmic grooming licks + blissful ear fold & hearts
+            let contactSpacing = max(
+                68.0,
+                leftPhysics.assignedCoat.duoCheekHalfWidth + rightPhysics.assignedCoat.duoCheekHalfWidth - 4.0
+            )
+            let travel = max(0, (S - contactSpacing) * 0.5)
+            let env = smoothEnvelope(p, fadeIn: 0.16, fadeOut: 0.20)
+            let groomer = instigatorIsLeft ? leftPhysics : rightPhysics
+            let recipient = instigatorIsLeft ? rightPhysics : leftPhysics
+            let dir: CGFloat = instigatorIsLeft ? 1.0 : -1.0
+
+            leftPhysics.duoBodyShiftOffset = travel * env
+            rightPhysics.duoBodyShiftOffset = -travel * env
+
+            let lickPulse: CGFloat
+            if p >= 0.15 && p <= 0.85 {
+                let phase = (p - 0.15) / 0.70
+                let s = sin(phase * .pi * 3.0)
+                lickPulse = s * s
+            } else {
+                lickPulse = 0
+            }
+
+            groomer.duoHeadYawOverride = dir * 0.38 * env
+            groomer.duoHeadTiltOverride = dir * (0.24 + lickPulse * 0.06) * env
+            groomer.duoHeadPitchOverride = (0.08 + lickPulse * 0.18) * env
+            groomer.duoGroomLickPhase = lickPulse * env
+            groomer.duoSnuggleSquint = 0.42 * env
+
+            recipient.duoHeadYawOverride = -dir * 0.22 * env
+            recipient.duoHeadTiltOverride = -dir * 0.14 * env
+            recipient.duoHeadPitchOverride = 0.08 * env
+            recipient.duoSnuggleSquint = 1.0 * env
+            recipient.duoEarFoldBoost = 0.72 * env
+            recipient.duoGroomLickPhase = 0
+
+            if p >= 0.18 && p <= 0.84 && sparkCooldown <= 0 {
+                sparkCooldown = 0.60
+                spawnHeart(
+                    at: CGPoint(
+                        x: midX + dir * 14.0 + CGFloat.random(in: -10...10),
+                        y: 118.0 + CGFloat.random(in: -10...10)
+                    )
+                )
+            }
+
+        case .syncTilt:
+            // 3.4s: zero-collision synchronized curious head tilt (left -> hold -> right -> center) across all 4 DuoSpacings!
+            let env = smoothEnvelope(p, fadeIn: 0.10, fadeOut: 0.12)
+            func smooth01(_ x: CGFloat) -> CGFloat {
+                let u = max(0, min(1, x))
+                return u * u * (3.0 - 2.0 * u)
+            }
+            let tiltRad: CGFloat
+            if p < 0.16 {
+                tiltRad = -0.25 * smooth01(p / 0.16)
+            } else if p < 0.42 {
+                tiltRad = -0.25
+            } else if p < 0.58 {
+                tiltRad = -0.25 + 0.50 * smooth01((p - 0.42) / 0.16)
+            } else if p < 0.84 {
+                tiltRad = 0.25
+            } else {
+                tiltRad = 0.25 * (1.0 - smooth01((p - 0.84) / 0.16))
+            }
+
+            leftPhysics.duoHeadYawOverride = 0
+            rightPhysics.duoHeadYawOverride = 0
+            leftPhysics.duoHeadPitchOverride = -0.10 * env
+            rightPhysics.duoHeadPitchOverride = -0.10 * env
+            leftPhysics.duoHeadTiltOverride = tiltRad
+            rightPhysics.duoHeadTiltOverride = tiltRad
+
+            let tailCurlBoost = 16.0 * env
+            let tailAgilityBoost = 0.72 * env
+            leftPhysics.duoTailCurlBoost = tailCurlBoost
+            rightPhysics.duoTailCurlBoost = tailCurlBoost
+            leftPhysics.duoTailAgilityBoost = tailAgilityBoost
+            rightPhysics.duoTailAgilityBoost = tailAgilityBoost
+            leftPhysics.tailCurl.target = tailCurlBoost
+            rightPhysics.tailCurl.target = tailCurlBoost
+            leftPhysics.tailAgility.target = max(leftPhysics.tailAgility.target, tailAgilityBoost)
+            rightPhysics.tailAgility.target = max(rightPhysics.tailAgility.target, tailAgilityBoost)
+
+            if p >= 0.24 && syncTiltHeartsSpawned == 0 {
+                syncTiltHeartsSpawned = 1
+                spawnHeart(at: CGPoint(x: midX - 8.0, y: 118.0))
+            } else if p >= 0.64 && syncTiltHeartsSpawned == 1 {
+                syncTiltHeartsSpawned = 2
+                spawnHeart(at: CGPoint(x: midX + 8.0, y: 114.0))
             }
 
         case .snowballToss:

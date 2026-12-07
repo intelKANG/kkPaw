@@ -120,6 +120,7 @@ private struct DeskPose {
         let usesTrackpad: Bool
         let duoMode: Bool
         let duoSpacing: DuoSpacing
+        let duoSpacingPoints: CGFloat
         let flipped: Bool
         let size: CGSize
         let pixelW: Int
@@ -132,6 +133,9 @@ private struct DeskPose {
         let treeOrnamentStage: Int
         let snowDustBucket: Int
         let festiveDeskPhaseBucket: Int
+        let nightCompanionVisible: Bool
+        let nightSteamActive: Bool
+        let nightSteamPhase: Int
     }
 
     let staticState: StaticState
@@ -152,6 +156,15 @@ private struct DeskPose {
         let animatingMarquee = physics.isMarqueeAnimating
         let stage = ChristmasStageController.shared
         let decorActive = settings.effectiveChristmasActive && settings.christmasDeskDecor
+        let nightVisible = NightCompanionRenderer.isVisible(settings: settings)
+        let nightSteamAlpha = nightVisible
+            ? NightCompanionRenderer.effectiveNightSteamAlpha(
+                idleSeconds: physics.lastIdleSeconds,
+                isDeeplySettled: physics.isDeeplySettled
+            )
+            : 0
+        let nightSteamActive = nightVisible && nightSteamAlpha > 0.01
+        let nightSteamPhase = nightSteamActive ? Int((physics.time * 12.0).rounded()) : 0
         staticState = StaticState(
             keyboardTheme: settings.keyboardTheme,
             eyeTheme: settings.eyeTheme,
@@ -159,6 +172,7 @@ private struct DeskPose {
             usesTrackpad: settings.effectiveUsesTrackpad,
             duoMode: settings.duoMode,
             duoSpacing: settings.duoSpacing,
+            duoSpacingPoints: settings.duoSpacing.points,
             flipped: settings.flipHorizontal,
             size: size,
             pixelW: pixelSize.0,
@@ -170,7 +184,10 @@ private struct DeskPose {
             christmasDeskDecorActive: decorActive,
             treeOrnamentStage: decorActive ? stage.treeOrnamentStage : 0,
             snowDustBucket: decorActive ? Int((stage.snowAccumulation * 20).rounded()) : 0,
-            festiveDeskPhaseBucket: stage.deskAnimationBucket
+            festiveDeskPhaseBucket: stage.deskAnimationBucket,
+            nightCompanionVisible: nightVisible,
+            nightSteamActive: nightSteamActive,
+            nightSteamPhase: nightSteamPhase
         )
         hasKeyGlow = !physics.keyGlow.isEmpty
         marqueePhase = animatingMarquee ? physics.marqueePhase : 0
@@ -203,6 +220,7 @@ private struct BuddyPose {
     struct StaticState: Equatable {
         let duoMode: Bool
         let duoSpacing: DuoSpacing
+        let duoSpacingPoints: CGFloat
         let isRightBuddy: Bool
         let coat: CatCoatTheme
         let eyeTheme: EyeColorTheme
@@ -220,6 +238,7 @@ private struct BuddyPose {
         let hasOverriddenRightPaw: Bool
         let isHappyClosedEyes: Bool
         let isBlissfulSquint: Bool
+        let sleepStyle: CatSleepStyle
         let christmasActive: Bool
         let christmasInteractions: Bool
     }
@@ -252,9 +271,13 @@ private struct BuddyPose {
     let scruffSwingY: CGFloat
     let scruffDizzyIntensity: CGFloat
     let bellyUpBlend: CGFloat
+    let downwardDogBlend: CGFloat
+    let downwardDogPeakPulse: CGFloat
     let snackMunchPhase: CGFloat
     let snackCheekPuff: CGFloat
     let accessoryJigglePhase: CGFloat
+    let blepAmount: CGFloat
+    let duoGroomLickPhase: CGFloat
 
     init(
         physics: CatPhysics,
@@ -275,6 +298,7 @@ private struct BuddyPose {
         staticState = StaticState(
             duoMode: duoMode,
             duoSpacing: duoSpacing,
+            duoSpacingPoints: duoSpacing.points,
             isRightBuddy: isRightBuddy,
             coat: coat,
             eyeTheme: eyeTheme,
@@ -292,6 +316,7 @@ private struct BuddyPose {
             hasOverriddenRightPaw: duoMode && physics.duoPawOverride.right != nil,
             isHappyClosedEyes: physics.isHappyClosedEyes,
             isBlissfulSquint: physics.isBlissfulSquint,
+            sleepStyle: physics.sleepStyle,
             christmasActive: christmasActive,
             christmasInteractions: christmasInteractions
         )
@@ -305,7 +330,10 @@ private struct BuddyPose {
             || physics.isSoloPlaying
             || physics.crossEyeAmount > 0.01
             || physics.bellyUpBlend > 0.005
+            || physics.downwardDogBlend > 0.005
             || physics.snackCheekPuff > 0.005
+            || physics.blepAmount > 0.005
+            || physics.duoGroomLickPhase > 0.005
             || effectiveAnger > 0.02
             || physics.dizzyIntensity.value > 0.02
             || physics.scruffDrag.value > 0.02
@@ -329,7 +357,10 @@ private struct BuddyPose {
         earTwitch = physics.earTwitch.value
         yawn = physics.yawnAmount
         lie = physics.lieIntensity.value
-        headTurn = CGPoint(x: physics.duoHeadYawOverride ?? physics.headYaw.value, y: physics.headPitch.value)
+        headTurn = CGPoint(
+            x: physics.duoHeadYawOverride ?? physics.headYaw.value,
+            y: physics.duoHeadPitchOverride ?? physics.headPitch.value
+        )
         headTilt = physics.duoHeadTiltOverride ?? physics.headTilt.value
         eyeGaze = physics.eyeGaze.point
         musicHeadphoneIntensity = physics.musicHeadphoneIntensity.value
@@ -337,9 +368,13 @@ private struct BuddyPose {
         scruffSwingY = physics.scruffSwingY.value
         scruffDizzyIntensity = physics.scruffDizzyIntensity.value
         bellyUpBlend = physics.bellyUpBlend
+        downwardDogBlend = physics.downwardDogBlend
+        downwardDogPeakPulse = physics.downwardDogPeakPulse
         snackMunchPhase = physics.snackMunchPhase
         snackCheekPuff = physics.snackCheekPuff
         accessoryJigglePhase = physics.accessoryJigglePhase
+        blepAmount = physics.blepAmount
+        duoGroomLickPhase = physics.duoGroomLickPhase
     }
 
     func visiblyDiffers(from previous: BuddyPose) -> Bool {
@@ -380,9 +415,13 @@ private struct BuddyPose {
             abs(scruffSwingY - previous.scruffSwingY) * 20,
             abs(scruffDizzyIntensity - previous.scruffDizzyIntensity) * 24,
             abs(bellyUpBlend - previous.bellyUpBlend) * 80,
+            abs(downwardDogBlend - previous.downwardDogBlend) * 80,
+            abs(downwardDogPeakPulse - previous.downwardDogPeakPulse) * 24,
             abs(snackMunchPhase - previous.snackMunchPhase) * 18,
             abs(snackCheekPuff - previous.snackCheekPuff) * 40,
-            abs(accessoryJigglePhase - previous.accessoryJigglePhase) * 8.0
+            abs(accessoryJigglePhase - previous.accessoryJigglePhase) * 8.0,
+            abs(blepAmount - previous.blepAmount) * 40,
+            abs(duoGroomLickPhase - previous.duoGroomLickPhase) * 36
         )
         return movement * viewScale >= 0.14
     }
@@ -392,6 +431,7 @@ private struct OverlayPose {
     struct StaticState: Equatable {
         let duoMode: Bool
         let duoSpacing: DuoSpacing
+        let duoSpacingPoints: CGFloat
         let flipped: Bool
         let coat: CatCoatTheme
         let partnerCoat: CatCoatTheme
@@ -449,11 +489,12 @@ private struct OverlayPose {
         let isDuo = settings.duoMode
         let stage = ChristmasStageController.shared
         let xmasActive = settings.effectiveChristmasActive
-        let isSettled = duoEngine.isDeeplySettled
-        let motionActive = xmasActive && !isSettled && stage.hasActiveMotion
+        let giftOrXmas = xmasActive || stage.hasActiveGiftOrEffects
+        let motionActive = stage.hasActiveMotion
         staticState = StaticState(
             duoMode: isDuo,
             duoSpacing: settings.duoSpacing,
+            duoSpacingPoints: settings.duoSpacing.points,
             flipped: settings.flipHorizontal,
             coat: settings.coatTheme,
             partnerCoat: settings.partnerCoatTheme,
@@ -468,8 +509,8 @@ private struct OverlayPose {
             permissionPillText: status.permissionPillText,
             christmasActive: xmasActive,
             christmasSnow: settings.christmasSnow,
-            giftPhase: xmasActive ? stage.giftPhase : .hidden,
-            activeGiftPrize: xmasActive ? stage.activeGiftPrize : nil
+            giftPhase: giftOrXmas ? stage.giftPhase : .hidden,
+            activeGiftPrize: giftOrXmas ? stage.activeGiftPrize : nil
         )
         let hasOverriddenPaws = isDuo && (
             left.duoPawOverride.left != nil || left.duoPawOverride.right != nil
@@ -576,8 +617,8 @@ final class CatCanvasView: NSView {
         }
         let canvasWidth: CGFloat = 368.0 + spacing
         let h: CGFloat = 320.0
-        let subW: CGFloat = 310.0
-        let unflippedX: CGFloat = isRightBuddy ? (canvasWidth - subW) : 0.0 // [0, 0, 310, 320] left; [canvasWidth - 310, 0, 310, 320] right
+        let subW: CGFloat = min(canvasWidth, 356.0)
+        let unflippedX: CGFloat = isRightBuddy ? (canvasWidth - subW) : 0.0
         let x = flipped ? (canvasWidth - unflippedX - subW) : unflippedX
         return CGRect(x: x, y: 0, width: subW, height: h)
     }
@@ -1169,7 +1210,7 @@ final class CatCanvasView: NSView {
                 win.ignoresMouseEvents = !shouldCapture
             }
             let locked = settings.lockPosition && !optionHeld
-            if zone == .christmasGift || zone == .permissionPill {
+            if zone == .christmasGift || zone == .christmasTree || zone == .christmasMug || zone == .permissionPill {
                 setCustomCursor(.pointingHand)
             } else if zone == .head || (zone == .body && !locked) {
                 setCustomCursor(.openHand)
@@ -1234,6 +1275,14 @@ final class CatCanvasView: NSView {
             }
             if zone == .christmasGift {
                 handleChristmasGiftClick()
+                return
+            }
+            if zone == .christmasTree {
+                handleChristmasTreeClick()
+                return
+            }
+            if zone == .christmasMug {
+                handleHotCocoaMugClick()
                 return
             }
 
@@ -1331,7 +1380,7 @@ final class CatCanvasView: NSView {
             } else {
                 physics.triggerGiftPounce(unwrapped: false, prize: nil)
             }
-            KeySoundEngine.shared.playHolidayChime(.bellTap)
+            KeySoundEngine.shared.playHolidayChime(.bellTap, forcePlay: true)
         case .unwrapped(let prize, let isNew):
             duoEngine.leftPhysics.wakeGently()
             if settings.duoMode {
@@ -1342,7 +1391,8 @@ final class CatCanvasView: NSView {
             }
             KeySoundEngine.shared.playHolidayChime(
                 prize.isSecretRare ? .treeStar : .giftUnwrap,
-                volume: isNew ? 0.80 : 0.72
+                volume: isNew ? 0.80 : 0.72,
+                forcePlay: true
             )
             onChristmasGiftChanged?()
         case .keepsakeTapped(let prize):
@@ -1353,7 +1403,37 @@ final class CatCanvasView: NSView {
             } else {
                 physics.triggerGiftPounce(unwrapped: false, prize: prize)
             }
-            KeySoundEngine.shared.playHolidayChime(.bellTap, volume: 0.56)
+            KeySoundEngine.shared.playHolidayChime(.bellTap, volume: 0.56, forcePlay: true)
+        }
+        invalidateCachedLayerPoses()
+        needsDisplay = true
+        onWakeActive?()
+    }
+
+    private func handleChristmasTreeClick() {
+        let settings = CatSettings.shared
+        let kbOffsetX: CGFloat = settings.duoMode ? (4.0 + settings.duoSpacing.points * 0.5) : 0.0
+        let treeTarget = CGPoint(x: kbOffsetX + 31.0, y: 242.0)
+        ChristmasStageController.shared.handleMiniChristmasTreeClick()
+        KeySoundEngine.shared.playHolidayChime(.christmasTree, volume: 0.76, forcePlay: true)
+        duoEngine.leftPhysics.triggerDeskPropGlance(worldTarget: treeTarget)
+        if settings.duoMode {
+            duoEngine.rightPhysics.triggerDeskPropGlance(worldTarget: treeTarget)
+        }
+        invalidateCachedLayerPoses()
+        needsDisplay = true
+        onWakeActive?()
+    }
+
+    private func handleHotCocoaMugClick() {
+        let settings = CatSettings.shared
+        let kbOffsetX: CGFloat = settings.duoMode ? (4.0 + settings.duoSpacing.points * 0.5) : 0.0
+        let mugTarget = CGPoint(x: kbOffsetX + 334.0, y: 218.0)
+        ChristmasStageController.shared.handleHotCocoaMugClick()
+        KeySoundEngine.shared.playHolidayChime(.cocoaMug, volume: 0.78, forcePlay: true)
+        duoEngine.leftPhysics.triggerDeskPropGlance(worldTarget: mugTarget)
+        if settings.duoMode {
+            duoEngine.rightPhysics.triggerDeskPropGlance(worldTarget: mugTarget)
         }
         invalidateCachedLayerPoses()
         needsDisplay = true
@@ -1540,7 +1620,7 @@ final class OverlayWindow: NSPanel {
             catView.duoEngine.rightPhysics.wakeGently()
         }
         ChristmasStageController.shared.spawnInteractiveGift(settings: settings)
-        KeySoundEngine.shared.playHolidayChime(.giftUnwrap)
+        KeySoundEngine.shared.playHolidayChime(.giftUnwrap, forcePlay: true)
         catView.invalidateCachedLayerPoses()
         catView.needsDisplay = true
         catView.updateHoverAndClickThrough()

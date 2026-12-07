@@ -331,6 +331,19 @@ enum L10n {
         )
     }
 
+    static var duoSpacingAuto: String {
+        t(
+            en: "Auto (Smart Fit)",
+            zhHans: "自动防遮挡",
+            zhHant: "自動防遮擋",
+            ja: "自動（体型に合わせる）",
+            ko: "자동 (체형 맞춤)",
+            es: "Automático (según tamaño)",
+            fr: "Auto (selon gabarit)",
+            de: "Automatisch (nach Größe)"
+        )
+    }
+
     static var duoSpacingCozy: String {
         t(
             en: "Cozy",
@@ -372,6 +385,7 @@ enum L10n {
 
     static func duoSpacingOption(_ spacing: DuoSpacing) -> String {
         switch spacing {
+        case .auto:     return duoSpacingAuto
         case .cozy:     return duoSpacingCozy
         case .balanced: return duoSpacingBalanced
         case .roomy:    return duoSpacingRoomy
@@ -431,14 +445,40 @@ enum L10n {
 
     static var playTogether: String {
         t(
-            en: "Play Together",
-            zhHans: "互动一下",
-            zhHant: "互動一下",
-            ja: "一緒に遊ぶ",
-            ko: "함께 놀기",
-            es: "Jugar juntos",
-            fr: "Jouer ensemble",
-            de: "Zusammen spielen"
+            en: "🐾 Play Together",
+            zhHans: "🐾 互动一下",
+            zhHant: "🐾 互動一下",
+            ja: "🐾 一緒に遊ぶ",
+            ko: "🐾 함께 놀기",
+            es: "🐾 Jugar juntos",
+            fr: "🐾 Jouer ensemble",
+            de: "🐾 Zusammen spielen"
+        )
+    }
+
+    static var playSolo: String {
+        t(
+            en: "🐾 Play with Cat",
+            zhHans: "🐾 逗猫互动",
+            zhHant: "🐾 逗貓互動",
+            ja: "🐾 猫と遊ぶ",
+            ko: "🐾 고양이와 놀기",
+            es: "🐾 Jugar con el Gato",
+            fr: "🐾 Jouer avec le Chat",
+            de: "🐾 Mit Katze spielen"
+        )
+    }
+
+    static var menuFeedSnack: String {
+        t(
+            en: "🐟 Feed Fish Treat",
+            zhHans: "🐟 投喂小鱼干",
+            zhHant: "🐟 投餵小魚乾",
+            ja: "🐟 煮干しをあげる",
+            ko: "🐟 멸치 간식 주기",
+            es: "🐟 Dar Bocadillo de Pez",
+            fr: "🐟 Donner un Petit Poisson",
+            de: "🐟 Fisch-Leckerli geben"
         )
     }
 
@@ -980,6 +1020,28 @@ enum L10n {
                 es: "Sombrero de Paja",
                 fr: "Chapeau de Paille",
                 de: "Strohhut mit rotem Band"
+            )
+        case .friedEgg:
+            return t(
+                en: "Sunny-Side Egg",
+                zhHans: "荷包蛋顶头",
+                zhHant: "荷包蛋頂頭",
+                ja: "目玉焼き",
+                ko: "달걀 프라이",
+                es: "Huevo Frito",
+                fr: "Œuf au Plat",
+                de: "Spiegelei"
+            )
+        case .leafSprout:
+            return t(
+                en: "Tiny Leaf Sprout",
+                zhHans: "头顶小嫩芽",
+                zhHant: "頭頂小嫩芽",
+                ja: "ふたばの新芽",
+                ko: "머리 위 새싹",
+                es: "Brote de Hojita",
+                fr: "Petite Pousse",
+                de: "Kleiner Spross"
             )
         case .santaHat:
             return t(
@@ -1683,6 +1745,19 @@ enum L10n {
         )
     }
 
+    static var menuNightCompanion: String {
+        t(
+            en: "🌙 Late-Night Warm Tea",
+            zhHans: "🌙 深夜陪读暖茶",
+            zhHant: "🌙 深夜陪讀暖茶",
+            ja: "🌙 深夜のあったかお茶",
+            ko: "🌙 심야 따뜻한 차",
+            es: "🌙 Té Calentito Nocturno",
+            fr: "🌙 Thé Chaud Nocturne",
+            de: "🌙 Warmer Nacht-Tee"
+        )
+    }
+
     static var resetPermissionCache: String {
         t(
             en: "Reset Permission Cache",
@@ -1711,14 +1786,14 @@ enum L10n {
 
     static var autoCheckUpdates: String {
         t(
-            en: "Auto-Check Updates",
-            zhHans: "自动检查更新",
-            zhHant: "自動檢查更新",
-            ja: "自動でアップデート確認",
-            ko: "자동 업데이트 확인",
-            es: "Buscar actualizaciones automáticamente",
-            fr: "Vérification automatique des mises à jour",
-            de: "Automatisch nach Updates suchen"
+            en: "Auto-Update Silently",
+            zhHans: "自动静默更新",
+            zhHant: "自動靜默更新",
+            ja: "自動でサイレント更新",
+            ko: "자동 무음 업데이트",
+            es: "Actualizar automáticamente",
+            fr: "Mise à jour automatique",
+            de: "Automatisch aktualisieren"
         )
     }
 
@@ -2729,20 +2804,16 @@ enum L10n {
         )
     }
 
-    static func openChristmasBlindBox(unlocked: Int, total: Int) -> String {
-        String(
-            format: t(
-                en: "Open Christmas Blind Box! (%d/%d)",
-                zhHans: "拆一份圣诞盲盒！(%d/%d)",
-                zhHant: "拆一份聖誕盲盒！(%d/%d)",
-                ja: "クリスマスギフトを開封！(%d/%d)",
-                ko: "크리스마스 랜덤박스 열기! (%d/%d)",
-                es: "¡Abrir Caja Sorpresa Navideña! (%d/%d)",
-                fr: "Ouvrir une Boîte Surprise de Noël ! (%d/%d)",
-                de: "Weihnachts-Überraschungsbox öffnen! (%d/%d)"
-            ),
-            unlocked,
-            total
+    static var openChristmasBlindBox: String {
+        t(
+            en: "🎁 Open a Christmas Blind Box",
+            zhHans: "🎁 拆一份圣诞盲盒",
+            zhHant: "🎁 拆一份聖誕盲盒",
+            ja: "🎁 クリスマスギフトを開ける",
+            ko: "🎁 크리스마스 랜덤박스 열기",
+            es: "🎁 Abrir Caja Sorpresa Navideña",
+            fr: "🎁 Ouvrir une Boîte Surprise de Noël",
+            de: "🎁 Weihnachts-Überraschungsbox öffnen"
         )
     }
 
@@ -2801,28 +2872,19 @@ enum L10n {
     }
 
     static var welcomeGuideTitle: String {
-        t(
-            en: "Welcome to kkPaw",
-            zhHans: "欢迎使用 kkPaw",
-            zhHant: "歡迎使用 kkPaw",
-            ja: "kkPaw へようこそ",
-            ko: "kkPaw에 오신 것을 환영합니다",
-            es: "Bienvenido a kkPaw",
-            fr: "Bienvenue dans kkPaw",
-            de: "Willkommen bei kkPaw"
-        )
+        "kkPaw"
     }
 
     static var welcomeGuideSubtitle: String {
         t(
-            en: "Choose 1 or 2 companions below — your desktop updates live.",
-            zhHans: "先选好陪伴模式与喜欢的小猫，桌面将实时预览效果。",
-            zhHant: "先選好陪伴模式與喜歡的小貓，桌面將即時預覽效果。",
-            ja: "下で1匹または2匹のパートナーを選ぶと、デスクトップにすぐ反映されます。",
-            ko: "아래에서 1마리 또는 2마리 파트너를 고르면 데스크톱에 즉시 반영돼요.",
-            es: "Elige 1 o 2 compañeros abajo: tu escritorio se actualiza al instante.",
-            fr: "Choisissez 1 ou 2 compagnons ci-dessous — aperçu en direct sur le bureau.",
-            de: "Wähle unten 1 oder 2 Begleiter — dein Desktop aktualisiert sich live."
+            en: "Pick your cat — the desktop updates right away.",
+            zhHans: "选好小猫，桌面会同步换上",
+            zhHant: "選好小貓，桌面會同步換上",
+            ja: "猫を選ぶと、デスクトップにすぐ反映されます",
+            ko: "고양이를 고르면 데스크톱에 바로 반영돼요",
+            es: "Elige tu gato y aparecerá al instante en tu escritorio",
+            fr: "Choisissez votre chat — le bureau se met à jour tout de suite",
+            de: "Wähle deine Katze — sie erscheint sofort auf dem Desktop"
         )
     }
 
@@ -2841,14 +2903,14 @@ enum L10n {
 
     static var welcomeModeSoloTitle: String {
         t(
-            en: "1 Companion",
+            en: "Solo",
             zhHans: "单只陪伴",
             zhHant: "單隻陪伴",
-            ja: "1匹でのんびり",
-            ko: "1마리 함께",
-            es: "1 Compañero",
-            fr: "1 Compagnon",
-            de: "1 Begleiter"
+            ja: "1匹で",
+            ko: "1마리",
+            es: "1 Gato",
+            fr: "1 Chat",
+            de: "1 Katze"
         )
     }
 
@@ -2867,14 +2929,14 @@ enum L10n {
 
     static var welcomeModeDuoTitle: String {
         t(
-            en: "2 Companions",
-            zhHans: "搭档模式",
-            zhHant: "搭檔模式",
-            ja: "デュオモード",
-            ko: "듀오 모드",
-            es: "2 Compañeros",
-            fr: "2 Compagnons",
-            de: "2 Begleiter"
+            en: "Duo Mode",
+            zhHans: "两只搭档",
+            zhHant: "兩隻搭檔",
+            ja: "2匹デュオ",
+            ko: "2마리 듀오",
+            es: "2 Gatos",
+            fr: "2 Chats",
+            de: "2 Katzen"
         )
     }
 
@@ -2906,79 +2968,118 @@ enum L10n {
 
     static var welcomeSoloCatSlotLabel: String {
         t(
-            en: "Companion",
-            zhHans: "桌面伙伴",
-            zhHant: "桌面夥伴",
-            ja: "デスクトップ猫",
-            ko: "데스크톱 파트너",
-            es: "Compañero",
-            fr: "Compagnon",
-            de: "Begleiter"
+            en: "Cat",
+            zhHans: "桌面小猫",
+            zhHant: "桌面小貓",
+            ja: "デスクトップの猫",
+            ko: "데스크톱 고양이",
+            es: "Gato",
+            fr: "Chat",
+            de: "Katze"
         )
     }
 
     static var welcomeDuoLeftSlotLabel: String {
         t(
-            en: "Left Companion",
-            zhHans: "左侧伙伴",
-            zhHant: "左側夥伴",
-            ja: "左のパートナー",
-            ko: "왼쪽 파트너",
-            es: "Compañero Izq.",
-            fr: "Compagnon Gauche",
-            de: "Linker Begleiter"
+            en: "Left",
+            zhHans: "左边小猫",
+            zhHant: "左邊小貓",
+            ja: "左の猫",
+            ko: "왼쪽 고양이",
+            es: "Izquierda",
+            fr: "À gauche",
+            de: "Links"
         )
     }
 
     static var welcomeDuoRightSlotLabel: String {
         t(
-            en: "Right Partner",
-            zhHans: "右侧伙伴",
-            zhHant: "右側夥伴",
-            ja: "右のパートナー",
-            ko: "오른쪽 파트너",
-            es: "Compañero Der.",
-            fr: "Compagnon Droit",
-            de: "Rechter Partner"
+            en: "Right",
+            zhHans: "右边小猫",
+            zhHant: "右邊小貓",
+            ja: "右の猫",
+            ko: "오른쪽 고양이",
+            es: "Derecha",
+            fr: "À droite",
+            de: "Rechts"
         )
     }
 
     static var welcomeAccessoriesTipTitle: String {
         t(
-            en: "Right-Click to Dress Up Accessories",
-            zhHans: "右键小猫自行穿戴配饰",
-            zhHant: "右鍵小貓自行穿戴配飾",
-            ja: "右クリックでアクセサリー着せ替え",
-            ko: "우클릭으로 액세서리 꾸미기",
-            es: "Clic Derecho para Vestir Accesorios",
-            fr: "Clic Droit pour Habiller d'Accessoires",
-            de: "Rechtsklick für schicke Accessoires"
+            en: "Full Settings in the Menu Bar",
+            zhHans: "详细设置在顶部菜单栏",
+            zhHant: "詳細設定在頂部選單列",
+            ja: "詳しい設定はメニューバーから",
+            ko: "자세한 설정은 상단 메뉴 막대에 있어요",
+            es: "Ajustes completos en la barra de menú",
+            fr: "Réglages complets dans la barre des menus",
+            de: "Alle Einstellungen in der Menüleiste"
         )
     }
 
     static var welcomeAccessoriesTipBody: String {
         t(
-            en: "Right-click your cat on the desk (or click the menu bar paw icon) anytime to put on hats and collars/scarves for each companion, or adjust sounds and size.",
-            zhHans: "随时右键点击桌面上的小猫（或点击顶部菜单栏爪印图标），即可为伙伴自由穿戴帽子、围脖等配饰，或调整打字/呼噜音效与尺寸。",
-            zhHant: "隨時右鍵點擊桌面上的小貓（或點擊頂部選單列爪印圖示），即可為夥伴自由穿戴帽子、圍脖等配飾，或調整打字/呼嚕音效與尺寸。",
-            ja: "デスクトップの猫を右クリック（またはメニューバーの肉球アイコンをクリック）すれば、帽子やスカーフの着せ替え、タイピング音・ゴロゴロ音やサイズ調整がいつでもできます。",
-            ko: "언제든 데스크톱 고양이를 우클릭(또는 메뉴 막대 발바닥 아이콘 클릭)해 모자·스카프 등 액세서리를 입히거나 타이핑·골골송 사운드와 크기를 조절할 수 있어요.",
-            es: "Haz clic derecho en tu gato (o en la huella de la barra de menú) en cualquier momento para ponerle sombreros, pañuelos o ajustar sonidos y tamaño.",
-            fr: "Faites un clic droit sur votre chat (ou cliquez sur la patte dans la barre des menus) à tout moment pour ajouter chapeaux, foulards ou régler les sons et la taille.",
-            de: "Klicke jederzeit mit rechts auf deine Katze (oder das Pfoten-Symbol in der Menüleiste), um Hüte und Halstücher anzulegen oder Sounds und Größe anzupassen."
+            en: "Right-click your cat to feed, play, or dress up. For sound, window, shortcuts, and more settings, click the cat icon in the top menu bar.",
+            zhHans: "右键小猫可随时投喂、互动和换装；音效、窗口、快捷键等详细设置，点击屏幕顶部菜单栏的小猫图标即可调整。",
+            zhHant: "右鍵小貓可隨時投餵、互動和換裝；音效、視窗、快捷鍵等詳細設定，點擊螢幕頂部選單列的小貓圖示即可調整。",
+            ja: "猫を右クリックで餌やり・交流・着せ替え。音声やウィンドウ、ショートカットなど詳しい設定は画面上部のメニューバーから行えます。",
+            ko: "고양이를 우클릭해 간식·교감·꾸미기를 할 수 있어요. 사운드, 창, 단축키 등 자세한 설정은 화면 상단 메뉴 막대의 고양이 아이콘을 눌러주세요.",
+            es: "Haz clic derecho en tu gato para darle premios, jugar o vestirlo. Para sonido, ventana y ajustes detallados, haz clic en el icono de gato en la barra de menú superior.",
+            fr: "Faites un clic droit sur le chat pour le nourrir, jouer ou l'habiller. Pour le son, la fenêtre et les réglages détaillés, cliquez sur l'icône du chat dans la barre des menus.",
+            de: "Rechtsklicke auf deine Katze zum Füttern, Spielen und Anziehen. Für Sound, Fenster und alle Einstellungen klicke auf das Katzensymbol in der oberen Menüleiste."
+        )
+    }
+
+    static var welcomeLaunchAtLoginTitle: String {
+        t(
+            en: "Launch at Login",
+            zhHans: "开机自动启动",
+            zhHant: "開機自動啟動",
+            ja: "ログイン時に自動起動",
+            ko: "로그인 시 자동 실행",
+            es: "Iniciar al Arrancar",
+            fr: "Lancer à l'ouverture",
+            de: "Beim Anmelden starten"
+        )
+    }
+
+    static var welcomeLaunchAtLoginDesc: String {
+        t(
+            en: "Open automatically when your Mac starts",
+            zhHans: "开机后自动出现在桌面",
+            zhHant: "開機後自動出現在桌面",
+            ja: "Mac 起動時に自動でデスクトップに表示",
+            ko: "Mac을 켜면 자동으로 데스크톱에 나타나요",
+            es: "Aparece automáticamente al encender tu Mac",
+            fr: "Apparaît automatiquement au démarrage du Mac",
+            de: "Erscheint automatisch beim Mac-Start"
+        )
+    }
+
+    static var welcomeLaunchAtLoginNeedsApproval: String {
+        t(
+            en: "Allow kkPaw in System Settings → General → Login Items",
+            zhHans: "需在「系统设置 → 通用 → 登录项」中允许 kkPaw",
+            zhHant: "需在「系統設定 → 一般 → 登入項目」中允許 kkPaw",
+            ja: "「システム設定 → 一般 → ログイン項目」で許可してください",
+            ko: "「시스템 설정 → 일반 → 로그인 항목」에서 허용해 주세요",
+            es: "Permite kkPaw en Ajustes del Sistema → General → Ítems de inicio",
+            fr: "Autorisez kkPaw dans Réglages Système → Général → Ouverture",
+            de: "In Systemeinstellungen → Allgemein → Anmeldeobjekte erlauben"
         )
     }
 
     static var welcomeGestureFootnote: String {
         t(
-            en: "Tip: Pet head/belly to purr · Drag to move · Double-click to play",
-            zhHans: "小贴士：抚摸头顶或肚皮听呼噜 · 按住拖动位置 · 双击触发互动",
-            zhHant: "小貼士：撫摸頭頂或肚皮聽呼嚕 · 按住拖動位置 · 雙擊觸發互動",
-            ja: "ヒント：頭やお腹をなでてゴロゴロ · ドラッグで移動 · ダブルクリックで遊ぶ",
-            ko: "팁: 머리·배 쓰다듬기로 골골송 · 드래그로 이동 · 더블클릭으로 놀기",
-            es: "Tip: Acaricia cabeza/barriga para ronroneo · Arrastra · Doble clic para jugar",
-            fr: "Astuce : Caressez tête/ventre pour ronronner · Glissez · Double-clic pour jouer",
-            de: "Tipp: Kopf/Bauch streicheln zum Schnurren · Ziehen · Doppelklick zum Spielen"
+            en: "Hover over your cat to pet · Drag to move around",
+            zhHans: "鼠标划过小猫就能摸头互动 · 按住可拎起换位置",
+            zhHant: "滑鼠劃過小貓就能摸頭互動 · 按住可拎起換位置",
+            ja: "カーソルでなでて交流 · ドラッグで場所を移動",
+            ko: "마우스를 올려 쓰다듬기 · 드래그해서 위치 이동",
+            es: "Pasa el cursor para acariciar · Arrastra para mover",
+            fr: "Survolez pour caresser · Glissez pour déplacer",
+            de: "Zum Streicheln darüberfahren · Zum Verschieben ziehen"
         )
     }
 
@@ -3101,11 +3202,11 @@ enum L10n {
 
     static var welcomeActionStart: String {
         t(
-            en: "Start Companion",
-            zhHans: "开始陪伴",
-            zhHant: "開始陪伴",
+            en: "Get Started",
+            zhHans: "开始使用",
+            zhHant: "開始使用",
             ja: "はじめる",
-            ko: "함께 시작하기",
+            ko: "시작하기",
             es: "Empezar",
             fr: "Commencer",
             de: "Los geht's"

@@ -197,8 +197,16 @@ final class ChristmasStageController {
     private(set) var giftBannerText: String? = nil
     private(set) var giftBannerTimer: CGFloat = 0
     private(set) var keepsakeBounceTimer: CGFloat = 0
+    private(set) var treeTapBounceTimer: CGFloat = 0
+    private(set) var mugTapBounceTimer: CGFloat = 0
     private(set) var isGiftNewDiscovery: Bool = false
     private(set) var giftConfetti: [GiftConfettiParticle] = []
+
+    /// True whenever a manually summoned or seasonal blind box / keepsake / confetti / banner is active,
+    /// allowing standalone blind-box play even when `christmasMode == .auto` outside Dec 20–27.
+    var hasActiveGiftOrEffects: Bool {
+        giftPhase != .hidden || !giftConfetti.isEmpty || giftBannerTimer > 0 || keepsakeBounceTimer > 0
+    }
 
     /// True when the festival stage currently has live motion that requires animation frames.
     /// In deep sleep (`lastSettled == true`), ambient snowfall, garland, unopened box wiggle,
@@ -206,14 +214,22 @@ final class ChristmasStageController {
     /// burst/banner/bounce settles.
     var hasActiveMotion: Bool {
         let settings = CatSettings.shared
-        guard settings.effectiveChristmasActive else { return false }
         let hasTransientGiftFx =
             giftPhase == .unwrappedBurst
             || giftBannerTimer > 0
             || keepsakeBounceTimer > 0
             || !giftConfetti.isEmpty
+        let hasPropBounce = treeTapBounceTimer > 0 || mugTapBounceTimer > 0
+        guard settings.effectiveChristmasActive else {
+            if lastSettled {
+                return hasTransientGiftFx
+            }
+            return giftPhase == .waitingUnopened
+                || giftPhase == .pouncedOnce
+                || hasTransientGiftFx
+        }
         if lastSettled {
-            return hasTransientGiftFx
+            return hasTransientGiftFx || hasPropBounce
         }
         let hasActiveGiftAnim =
             giftPhase == .waitingUnopened
@@ -224,6 +240,7 @@ final class ChristmasStageController {
             || activeSkyEvent != nil
             || !snowballs.isEmpty
             || starCelebrateTimer > 0
+            || hasPropBounce
             || hasActiveGiftAnim
     }
 
@@ -242,7 +259,14 @@ final class ChristmasStageController {
     /// when Christmas decor is disabled or the companion is deeply asleep.
     var deskAnimationBucket: Int {
         let settings = CatSettings.shared
-        guard settings.effectiveChristmasActive, settings.christmasDeskDecor, !lastSettled else {
+        guard settings.effectiveChristmasActive, settings.christmasDeskDecor else {
+            return 0
+        }
+        if treeTapBounceTimer > 0 || mugTapBounceTimer > 0 {
+            let bounceTick = Int(((treeTapBounceTimer + mugTapBounceTimer) * 60.0).rounded())
+            return bounceTick &* 131 &+ Int(garlandPhase * 8.0) &+ 1
+        }
+        guard !lastSettled else {
             return 0
         }
         return Int(garlandPhase * 8.0)
@@ -327,8 +351,26 @@ final class ChristmasStageController {
         cursorInDeskSpace: CGPoint?
     ) {
         let settings = CatSettings.shared
-        guard settings.effectiveChristmasActive else {
-            resetAllEphemeralState()
+        if !settings.effectiveChristmasActive {
+            if hasActiveGiftOrEffects {
+                lastSettled = isDeeplySettled
+                let canvasWidth: CGFloat = isDuo ? (368.0 + duoSpacing) : 360.0
+                lastCanvasWidth = canvasWidth
+                lastKbOffsetX = isDuo ? (4.0 + duoSpacing * 0.5) : 0.0
+                let dt = max(0.0, min(rawDt, 1.0 / 20.0))
+                if !isDeeplySettled && giftPhase != .hidden {
+                    giftPhaseElapsed += dt
+                    if giftPhase == .waitingUnopened || giftPhase == .pouncedOnce {
+                        giftWobblePhase += dt * (giftPhase == .pouncedOnce ? 8.2 : 3.2)
+                        if giftWobblePhase > 10_000 {
+                            giftWobblePhase = giftWobblePhase.truncatingRemainder(dividingBy: 2.0 * .pi)
+                        }
+                    }
+                }
+                stepTransientGiftEffects(dt: dt)
+            } else {
+                resetAllEphemeralState()
+            }
             return
         }
 
@@ -509,6 +551,12 @@ final class ChristmasStageController {
         if keepsakeBounceTimer > 0 {
             keepsakeBounceTimer = max(0, keepsakeBounceTimer - dt)
         }
+        if treeTapBounceTimer > 0 {
+            treeTapBounceTimer = max(0, treeTapBounceTimer - dt)
+        }
+        if mugTapBounceTimer > 0 {
+            mugTapBounceTimer = max(0, mugTapBounceTimer - dt)
+        }
         if !giftConfetti.isEmpty {
             for i in giftConfetti.indices {
                 giftConfetti[i].age += dt
@@ -597,7 +645,7 @@ final class ChristmasStageController {
     }
 
     func spawnInteractiveGift(settings: CatSettings = .shared) {
-        guard settings.effectiveChristmasActive else { return }
+        _ = settings
         giftPhase = .waitingUnopened
         activeGiftPrize = nil
         giftPhaseElapsed = 0
@@ -612,7 +660,7 @@ final class ChristmasStageController {
 
     @discardableResult
     func handleGiftOrKeepsakeClick(settings: CatSettings = .shared) -> GiftClickOutcome {
-        guard settings.effectiveChristmasActive else { return .none }
+        guard giftPhase != .hidden else { return .none }
         switch giftPhase {
         case .hidden:
             return .none
@@ -674,11 +722,50 @@ final class ChristmasStageController {
     }
 
     func hitTestInteractiveGiftOrKeepsake(at localPoint: CGPoint, stageRect: CGRect, isDuo: Bool) -> Bool {
-        guard CatSettings.shared.effectiveChristmasActive, giftPhase != .hidden else { return false }
+        guard giftPhase != .hidden else { return false }
         let anchor = giftAnchorPoint(in: stageRect, isDuo: isDuo)
         let dx = localPoint.x - anchor.x
         let dy = localPoint.y - anchor.y
         return dx >= -23.0 && dx <= 27.0 && dy >= -46.0 && dy <= 6.0
+    }
+
+    /// Hit test for the Mini Christmas Tree desk prop (`x: 12...50, y: 214...274` in desk-local space),
+    /// strictly clear of the Magic Trackpad (`x >= 52.5`) and Mini Mouse (`x >= 58`).
+    func hitTestMiniChristmasTree(at localPoint: CGPoint, isDuo: Bool, duoSpacing: CGFloat) -> Bool {
+        let settings = CatSettings.shared
+        guard settings.effectiveChristmasActive && settings.christmasDeskDecor else { return false }
+        let kbOffsetX: CGFloat = isDuo ? (4.0 + duoSpacing * 0.5) : 0.0
+        return CGRect(x: kbOffsetX + 12.0, y: 214.0, width: 38.0, height: 60.0).contains(localPoint)
+    }
+
+    /// Hit test for the Hot Cocoa Mug desk prop (`x: 318...354, y: 196...238` in desk-local space),
+    /// strictly clear of the Keyboard (`x <= 286`) and Interactive Blind Box (`y >= 267`).
+    func hitTestHotCocoaMug(at localPoint: CGPoint, isDuo: Bool, duoSpacing: CGFloat) -> Bool {
+        let settings = CatSettings.shared
+        guard settings.effectiveChristmasActive && settings.christmasDeskDecor else { return false }
+        let kbOffsetX: CGFloat = isDuo ? (4.0 + duoSpacing * 0.5) : 0.0
+        return CGRect(x: kbOffsetX + 318.0, y: 196.0, width: 36.0, height: 42.0).contains(localPoint)
+    }
+
+    /// Interactive tap reaction on the Mini Christmas Tree: ornament sparkle, star glow, spring sway & warm sparks!
+    func handleMiniChristmasTreeClick() {
+        treeOrnamentStage = (treeOrnamentStage >= 5) ? 1 : (treeOrnamentStage + 1)
+        starCelebrateTimer = max(starCelebrateTimer, 0.95)
+        treeTapBounceTimer = 0.68
+        spawnBurstCluster(
+            at: CGPoint(x: lastKbOffsetX + 31.0, y: 236.0),
+            count: 6,
+            warmTint: true,
+            speedRange: 18...46
+        )
+    }
+
+    /// Interactive tap reaction on the Hot Cocoa Mug: cozy porcelain clink tilt, candy-cane bob & right garland shimmy!
+    func handleHotCocoaMugClick() {
+        mugTapBounceTimer = 0.64
+        for i in 9..<Self.garlandBulbCount {
+            bulbVel[i] = max(-4.0, min(4.0, bulbVel[i] + CGFloat.random(in: -1.6...1.6)))
+        }
     }
 
     /// Smart pity draw across all 6 keepsakes:
@@ -768,6 +855,8 @@ final class ChristmasStageController {
         giftBannerText = nil
         giftBannerTimer = 0
         keepsakeBounceTimer = 0
+        treeTapBounceTimer = 0
+        mugTapBounceTimer = 0
         isGiftNewDiscovery = false
         giftConfetti.removeAll()
         for i in 0..<Self.garlandBulbCount {
@@ -777,19 +866,16 @@ final class ChristmasStageController {
     }
 
     func hasVisibleOverlay(isDeeplySettled: Bool) -> Bool {
-        let settings = CatSettings.shared
-        guard settings.effectiveChristmasActive else { return false }
-        // Keep unopened blind box & resting desk keepsake visibly resting on desk even in deep sleep.
-        if giftPhase != .hidden {
+        if giftPhase != .hidden || !giftConfetti.isEmpty || giftBannerTimer > 0 {
             return true
         }
+        let settings = CatSettings.shared
+        guard settings.effectiveChristmasActive else { return false }
         guard !isDeeplySettled else { return false }
         return settings.christmasSnow
             || !snowBursts.isEmpty
             || activeSkyEvent != nil
             || !snowballs.isEmpty
-            || !giftConfetti.isEmpty
-            || giftBannerTimer > 0
     }
 
     private func launchSkyEvent(_ kind: SkyEventKind, canvasWidth: CGFloat) {
@@ -995,6 +1081,19 @@ enum ChristmasStageRenderer {
         ctx.setFillColor(red: 0, green: 0, blue: 0, alpha: 0.20)
         ctx.fillEllipse(in: CGRect(x: baseX - 16.5, y: baseY - 1.5, width: 33.0, height: 7.0))
 
+        // Playful damped spring squash & sway when tapped
+        if controller.treeTapBounceTimer > 0 {
+            let u = max(0, min(1, 1.0 - controller.treeTapBounceTimer / 0.68))
+            let env = exp(-u * 4.5)
+            let sway = sin(u * .pi * 5.0) * 0.095 * env
+            let sy = 1.0 + cos(u * .pi * 4.0) * 0.075 * env
+            let sx = 1.0 / max(0.88, sy)
+            ctx.translateBy(x: baseX, y: baseY)
+            ctx.rotate(by: sway)
+            ctx.scaleBy(x: sx, y: sy)
+            ctx.translateBy(x: -baseX, y: -baseY)
+        }
+
         // Warm terracotta/cedar pot
         let potPath = CGMutablePath()
         potPath.move(to: CGPoint(x: baseX - 5.5, y: baseY - 5.5))
@@ -1195,6 +1294,21 @@ enum ChristmasStageRenderer {
         ctx.setFillColor(red: 0, green: 0, blue: 0, alpha: 0.22)
         ctx.fillEllipse(in: CGRect(x: cx - 13.0, y: baseY - 2.0, width: 27.5, height: 6.5))
 
+        let mugBounceU: CGFloat
+        let mugBounceEnv: CGFloat
+        if controller.mugTapBounceTimer > 0 {
+            mugBounceU = max(0, min(1, 1.0 - controller.mugTapBounceTimer / 0.64))
+            mugBounceEnv = exp(-mugBounceU * 4.2)
+            let tilt = sin(mugBounceU * .pi * 5.0) * 0.085 * mugBounceEnv
+            let hopY = -abs(sin(mugBounceU * .pi * 2.5)) * 3.2 * mugBounceEnv
+            ctx.translateBy(x: cx, y: baseY + hopY)
+            ctx.rotate(by: tilt)
+            ctx.translateBy(x: -cx, y: -baseY)
+        } else {
+            mugBounceU = 0
+            mugBounceEnv = 0
+        }
+
         // Ceramic handle on the right (x: 325..332)
         let handlePath = CGMutablePath()
         handlePath.addArc(
@@ -1288,8 +1402,9 @@ enum ChristmasStageRenderer {
         ctx.fillEllipse(in: cocoaRect)
 
         // Two tiny bobbing cream marshmallows
-        let bob1: CGFloat = controller.lastSettled ? 0 : sin(controller.garlandPhase * 2.1) * 0.65
-        let bob2: CGFloat = controller.lastSettled ? 0 : cos(controller.garlandPhase * 2.4 + 1.0) * 0.65
+        let extraBob: CGFloat = mugBounceEnv * sin(mugBounceU * .pi * 6.0) * 1.4
+        let bob1: CGFloat = (controller.lastSettled && mugBounceEnv <= 0.01) ? 0 : (sin(controller.garlandPhase * 2.1) * 0.65 + extraBob)
+        let bob2: CGFloat = (controller.lastSettled && mugBounceEnv <= 0.01) ? 0 : (cos(controller.garlandPhase * 2.4 + 1.0) * 0.65 - extraBob * 0.85)
         for (mx, my): (CGFloat, CGFloat) in [(cx - 4.2, cocoaRect.midY - 0.2 + bob1), (cx + 0.6, cocoaRect.midY + 0.2 + bob2)] {
             let mRect = CGRect(x: mx - 2.3, y: my - 1.5, width: 4.6, height: 3.1)
             let mPath = CGPath(roundedRect: mRect, cornerWidth: 1.3, cornerHeight: 1.3, transform: nil)
@@ -1302,23 +1417,24 @@ enum ChristmasStageRenderer {
             ctx.strokePath()
         }
 
-        // Two soft S-curve warm steam wisps (frozen/omitted cleanly when deeply settled)
-        if !controller.lastSettled {
-            let p = controller.garlandPhase
+        // Two soft S-curve warm steam wisps (frozen/omitted cleanly when deeply settled unless tapped!)
+        if !controller.lastSettled || mugBounceEnv > 0.02 {
+            let p = controller.garlandPhase + mugBounceU * 4.2
+            let steamBoost = mugBounceEnv * 0.26
             for idx in 0..<2 {
                 let offset = CGFloat(idx) * 2.1
                 let sx = cx - 4.2 + CGFloat(idx) * 6.5
-                let drift = sin(p * 1.4 + offset) * 2.6
-                let wispAlpha = 0.26 + 0.12 * sin(p * 1.9 + offset)
+                let drift = sin(p * 1.4 + offset) * (2.6 + mugBounceEnv * 2.2)
+                let wispAlpha = min(0.75, 0.26 + 0.12 * sin(p * 1.9 + offset) + steamBoost)
                 let wisp = CGMutablePath()
                 wisp.move(to: CGPoint(x: sx, y: mugRect.minY - 3.0))
                 wisp.addCurve(
-                    to: CGPoint(x: sx + drift * 0.6, y: mugRect.minY - 21.0),
+                    to: CGPoint(x: sx + drift * 0.6, y: mugRect.minY - (21.0 + mugBounceEnv * 6.0)),
                     control1: CGPoint(x: sx - 4.5 + drift, y: mugRect.minY - 9.5),
                     control2: CGPoint(x: sx + 4.8 - drift, y: mugRect.minY - 15.5)
                 )
                 ctx.setStrokeColor(red: 1.0, green: 0.97, blue: 0.92, alpha: wispAlpha)
-                ctx.setLineWidth(2.0)
+                ctx.setLineWidth(2.0 + mugBounceEnv * 0.45)
                 ctx.addPath(wisp)
                 ctx.strokePath()
             }
@@ -1494,8 +1610,8 @@ enum ChristmasStageRenderer {
         flipped: Bool
     ) {
         let settings = CatSettings.shared
-        guard settings.effectiveChristmasActive else { return }
-        _ = isDuo
+        let christmasActive = settings.effectiveChristmasActive
+        guard christmasActive || controller.hasActiveGiftOrEffects else { return }
 
         ctx.saveGState()
         ctx.setAllowsAntialiasing(true)
@@ -1505,54 +1621,56 @@ enum ChristmasStageRenderer {
             ctx.scaleBy(x: -1, y: 1)
         }
 
-        // 1. Sky event: shooting star OR Dec 24-25 golden reindeer sleigh silhouette
-        if !controller.lastSettled, let sky = controller.activeSkyEvent {
-            drawSkyEvent(in: ctx, event: sky, phase: controller.garlandPhase)
-        }
-
-        // 2. Pooled 16 warm candle-lit / 6-arm crystal snowflakes (frozen/omitted in deep sleep)
-        if settings.christmasSnow && !controller.lastSettled {
-            for flake in controller.snowflakes {
-                let rect = CGRect(
-                    x: -flake.size * 0.5,
-                    y: -flake.size * 0.5,
-                    width: flake.size,
-                    height: flake.size
-                )
-                ctx.saveGState()
-                ctx.translateBy(x: flake.x, y: flake.y)
-                ctx.setAlpha(flake.alpha)
-                if flake.layer == 2, let sprite = crystalFlakeSprite {
-                    ctx.rotate(by: flake.rotation)
-                    ctx.draw(sprite, in: rect)
-                } else if let sprite = warmHaloSprite {
-                    ctx.draw(sprite, in: rect)
-                } else {
-                    ctx.setFillColor(red: 1.0, green: 0.97, blue: 0.90, alpha: flake.alpha)
-                    ctx.fillEllipse(in: rect)
-                }
-                ctx.restoreGState()
+        if christmasActive {
+            // 1. Sky event: shooting star OR Dec 24-25 golden reindeer sleigh silhouette
+            if !controller.lastSettled, let sky = controller.activeSkyEvent {
+                drawSkyEvent(in: ctx, event: sky, phase: controller.garlandPhase)
             }
-        }
 
-        // 3. Shake-off & snowball impact snow burst specks
-        if !controller.lastSettled {
-            for speck in controller.snowBursts {
-                let lifeFrac = max(0, min(1, 1.0 - speck.age / max(0.01, speck.lifetime)))
-                let r = speck.size * (0.45 + 0.55 * lifeFrac)
-                if speck.warmTint {
-                    ctx.setFillColor(red: 1.0, green: 0.95, blue: 0.80, alpha: 0.90 * lifeFrac)
-                } else {
-                    ctx.setFillColor(red: 0.94, green: 0.98, blue: 1.0, alpha: 0.92 * lifeFrac)
+            // 2. Pooled 16 warm candle-lit / 6-arm crystal snowflakes (frozen/omitted in deep sleep)
+            if settings.christmasSnow && !controller.lastSettled {
+                for flake in controller.snowflakes {
+                    let rect = CGRect(
+                        x: -flake.size * 0.5,
+                        y: -flake.size * 0.5,
+                        width: flake.size,
+                        height: flake.size
+                    )
+                    ctx.saveGState()
+                    ctx.translateBy(x: flake.x, y: flake.y)
+                    ctx.setAlpha(flake.alpha)
+                    if flake.layer == 2, let sprite = crystalFlakeSprite {
+                        ctx.rotate(by: flake.rotation)
+                        ctx.draw(sprite, in: rect)
+                    } else if let sprite = warmHaloSprite {
+                        ctx.draw(sprite, in: rect)
+                    } else {
+                        ctx.setFillColor(red: 1.0, green: 0.97, blue: 0.90, alpha: flake.alpha)
+                        ctx.fillEllipse(in: rect)
+                    }
+                    ctx.restoreGState()
                 }
-                ctx.fillEllipse(in: CGRect(x: speck.x - r * 0.5, y: speck.y - r * 0.5, width: r, height: r))
             }
-        }
 
-        // 4. Duo snowball arcs + frost trail
-        if !controller.lastSettled {
-            for ball in controller.snowballs {
-                drawSnowballArc(in: ctx, ball: ball)
+            // 3. Shake-off & snowball impact snow burst specks
+            if !controller.lastSettled {
+                for speck in controller.snowBursts {
+                    let lifeFrac = max(0, min(1, 1.0 - speck.age / max(0.01, speck.lifetime)))
+                    let r = speck.size * (0.45 + 0.55 * lifeFrac)
+                    if speck.warmTint {
+                        ctx.setFillColor(red: 1.0, green: 0.95, blue: 0.80, alpha: 0.90 * lifeFrac)
+                    } else {
+                        ctx.setFillColor(red: 0.94, green: 0.98, blue: 1.0, alpha: 0.92 * lifeFrac)
+                    }
+                    ctx.fillEllipse(in: CGRect(x: speck.x - r * 0.5, y: speck.y - r * 0.5, width: r, height: r))
+                }
+            }
+
+            // 4. Duo snowball arcs + frost trail
+            if !controller.lastSettled {
+                for ball in controller.snowballs {
+                    drawSnowballArc(in: ctx, ball: ball)
+                }
             }
         }
 
@@ -2535,7 +2653,7 @@ enum ChristmasStageRenderer {
         let alpha = max(0, min(1.0, (lieS - 0.55) / 0.35))
         guard alpha > 0.005 else { return }
 
-        let isWideCat = (coat == .exoticMimi || coat == .silverShaded)
+        let isWideCat = (coat == .silverShaded)
         let halfW: CGFloat = isWideCat ? 48.0 : 41.5
         let chinGuardY: CGFloat = (headCenter?.y ?? (seatY - 20.0)) + (isWideCat ? 21.5 : 20.5)
         let centerDipY: CGFloat = max(seatY - 1.0, chinGuardY)

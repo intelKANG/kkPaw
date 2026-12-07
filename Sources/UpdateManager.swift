@@ -756,6 +756,22 @@ final class UpdateManager {
         }
 
         let releaseURL = release.htmlURL.flatMap(URL.init(string:)) ?? releasesPageURL
+
+        if !manual {
+            guard let zipAsset else {
+                recordFailedAutoAttempt()
+                return
+            }
+            clearSkippedVersionIfMatching(remoteVersion)
+            downloadAndInstallUpdate(
+                asset: zipAsset,
+                version: remoteVersion,
+                releasePageURL: releaseURL,
+                silent: true
+            )
+            return
+        }
+
         showUpdateAvailableAlert(
             remoteVersion: remoteVersion,
             localVersion: localVersion,
@@ -809,7 +825,12 @@ final class UpdateManager {
                 guard let self, let zipAsset else { return }
                 self.activeUpdatePanel = nil
                 self.clearSkippedVersionIfMatching(remoteVersion)
-                self.downloadAndInstallUpdate(asset: zipAsset, version: remoteVersion, releasePageURL: releasePageURL)
+                self.downloadAndInstallUpdate(
+                    asset: zipAsset,
+                    version: remoteVersion,
+                    releasePageURL: releasePageURL,
+                    silent: false
+                )
             },
             onOpenReleases: { [weak self] in
                 self?.activeUpdatePanel = nil
@@ -829,13 +850,22 @@ final class UpdateManager {
 
     // MARK: - Download, Verify & Atomic Install
 
-    private func downloadAndInstallUpdate(asset: GitHubAsset, version: String, releasePageURL: URL) {
+    private func downloadAndInstallUpdate(
+        asset: GitHubAsset,
+        version: String,
+        releasePageURL: URL,
+        silent: Bool = false
+    ) {
         guard !isUpdating else { return }
         guard let downloadURL = URL(string: asset.browserDownloadURL) else {
-            showInstallErrorAlert(
-                detail: L10n.updateInvalidDownloadURL,
-                releasePageURL: releasePageURL
-            )
+            if silent {
+                recordFailedAutoAttempt()
+            } else {
+                showInstallErrorAlert(
+                    detail: L10n.updateInvalidDownloadURL,
+                    releasePageURL: releasePageURL
+                )
+            }
             return
         }
 
@@ -849,32 +879,25 @@ final class UpdateManager {
             guard let self else { return }
 
             if let error {
-                DispatchQueue.main.async {
-                    self.isUpdating = false
-                    self.showInstallErrorAlert(detail: error.localizedDescription, releasePageURL: releasePageURL)
-                }
+                self.finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL, silent: silent)
                 return
             }
 
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                DispatchQueue.main.async {
-                    self.isUpdating = false
-                    self.showInstallErrorAlert(
-                        detail: L10n.updateDownloadHTTPError(http.statusCode),
-                        releasePageURL: releasePageURL
-                    )
-                }
+                self.finishInstallWithError(
+                    L10n.updateDownloadHTTPError(http.statusCode),
+                    releasePageURL: releasePageURL,
+                    silent: silent
+                )
                 return
             }
 
             guard let tempURL else {
-                DispatchQueue.main.async {
-                    self.isUpdating = false
-                    self.showInstallErrorAlert(
-                        detail: L10n.updateDownloadedFileMissing,
-                        releasePageURL: releasePageURL
-                    )
-                }
+                self.finishInstallWithError(
+                    L10n.updateDownloadedFileMissing,
+                    releasePageURL: releasePageURL,
+                    silent: silent
+                )
                 return
             }
 
@@ -888,10 +911,7 @@ final class UpdateManager {
                 try fm.copyItem(at: tempURL, to: stagedZip)
             } catch {
                 try? fm.removeItem(at: stagingDir)
-                DispatchQueue.main.async {
-                    self.isUpdating = false
-                    self.showInstallErrorAlert(detail: error.localizedDescription, releasePageURL: releasePageURL)
-                }
+                self.finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL, silent: silent)
                 return
             }
 
@@ -905,7 +925,8 @@ final class UpdateManager {
                     stagingDir: stagingDir,
                     expectedDigest: asset.digest,
                     version: version,
-                    releasePageURL: releasePageURL
+                    releasePageURL: releasePageURL,
+                    silent: silent
                 )
             }
         }
@@ -1041,7 +1062,8 @@ final class UpdateManager {
         stagingDir: URL,
         expectedDigest: String?,
         version: String,
-        releasePageURL: URL
+        releasePageURL: URL,
+        silent: Bool = false
     ) {
         let fm = FileManager.default
         defer { try? fm.removeItem(at: stagingDir) }
@@ -1050,7 +1072,7 @@ final class UpdateManager {
         if let rawDigest = expectedDigest?.trimmingCharacters(in: .whitespacesAndNewlines),
            !rawDigest.isEmpty {
             guard Self.verifySHA256(of: stagedZip, expectedDigest: rawDigest) else {
-                finishInstallWithError(Self.localizedChecksumMismatchError, releasePageURL: releasePageURL)
+                finishInstallWithError(Self.localizedChecksumMismatchError, releasePageURL: releasePageURL, silent: silent)
                 return
             }
         }
@@ -1059,7 +1081,7 @@ final class UpdateManager {
         do {
             try fm.createDirectory(at: extractDir, withIntermediateDirectories: true)
         } catch {
-            finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL)
+            finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
@@ -1067,32 +1089,32 @@ final class UpdateManager {
         let unzipResult = runProcess("/usr/bin/ditto", arguments: ["-xk", stagedZip.path, extractDir.path])
         guard unzipResult.status == 0 else {
             let msg = unzipResult.stderr.isEmpty ? L10n.updateExtractFailed : unzipResult.stderr
-            finishInstallWithError(msg, releasePageURL: releasePageURL)
+            finishInstallWithError(msg, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
         // 2. Locate kkPaw.app inside extracted directory
         guard let extractedAppURL = locateAppBundle(in: extractDir) else {
-            finishInstallWithError(L10n.updateAppNotFound, releasePageURL: releasePageURL)
+            finishInstallWithError(L10n.updateAppNotFound, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
         // 3. Verify SecStaticCode designated requirement + strict deep codesign check
         guard Self.verifyCodeSignature(of: extractedAppURL) else {
-            finishInstallWithError(L10n.updateSignatureFailed, releasePageURL: releasePageURL)
+            finishInstallWithError(L10n.updateSignatureFailed, releasePageURL: releasePageURL, silent: silent)
             return
         }
         let signResult = runProcess("/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", extractedAppURL.path])
         guard signResult.status == 0 else {
             let msg = signResult.stderr.isEmpty ? L10n.updateSignatureFailed : signResult.stderr
-            finishInstallWithError(msg, releasePageURL: releasePageURL)
+            finishInstallWithError(msg, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
         // 4. Atomically replace current Bundle.main.bundleURL (with safe backup in temp during swap)
         let currentAppURL = Bundle.main.bundleURL
         guard currentAppURL.pathExtension.lowercased() == "app" else {
-            finishInstallWithError(L10n.updateNotAppBundle, releasePageURL: releasePageURL)
+            finishInstallWithError(L10n.updateNotAppBundle, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
@@ -1107,14 +1129,14 @@ final class UpdateManager {
                 throw error
             }
         } catch {
-            finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL)
+            finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
-        // 5. Relaunch or prompt based on CatSettings.shared.autoRestartOnUpdate
+        // 5. Relaunch immediately for silent automatic updates (or when autoRestartOnUpdate is enabled)
         DispatchQueue.main.async {
             self.isUpdating = false
-            if CatSettings.shared.autoRestartOnUpdate {
+            if silent || CatSettings.shared.autoRestartOnUpdate {
                 self.relaunchApp(at: currentAppURL)
             } else {
                 self.showUpdateInstalledAlert(version: version, appURL: currentAppURL)
@@ -1172,10 +1194,14 @@ final class UpdateManager {
         }
     }
 
-    private func finishInstallWithError(_ detail: String, releasePageURL: URL) {
+    private func finishInstallWithError(_ detail: String, releasePageURL: URL, silent: Bool = false) {
         DispatchQueue.main.async {
             self.isUpdating = false
-            self.showInstallErrorAlert(detail: detail, releasePageURL: releasePageURL)
+            if silent {
+                self.recordFailedAutoAttempt()
+            } else {
+                self.showInstallErrorAlert(detail: detail, releasePageURL: releasePageURL)
+            }
         }
     }
 

@@ -29,6 +29,8 @@ enum HolidayChimeKind: Hashable {
     case giftUnwrap
     case treeStar
     case bellTap
+    case christmasTree
+    case cocoaMug
 }
 
 /// Keycap acoustic geometry class for stabilizer & cavity tuning.
@@ -352,6 +354,59 @@ enum KeySoundSynth {
                 (0.004, 2637.0, 0.050, 0.045),
                 (0.016, 3136.0, 0.042, 0.042)
             ]
+        case .christmasTree:
+            // Twinkling pine-bough sleigh-bell jingle + sparkling Fmaj7 holiday music-box arpeggio!
+            duration = 0.64
+            notes = [
+                (0.000,  698.46, 0.16, 0.145), // F5
+                (0.055,  880.00, 0.18, 0.150), // A5
+                (0.110, 1046.50, 0.20, 0.160), // C6
+                (0.165, 1318.51, 0.21, 0.170), // E6
+                (0.220, 1396.91, 0.23, 0.185), // F6
+                (0.285, 1760.00, 0.25, 0.230)  // A6
+            ]
+            shimmers = [
+                (0.008, 3520.0, 0.048, 0.062),
+                (0.065, 4186.0, 0.042, 0.058),
+                (0.175, 4978.0, 0.046, 0.072),
+                (0.295, 5588.0, 0.036, 0.095)
+            ]
+        case .cocoaMug:
+            // Cozy two-tap glazed ceramic spoon clink + warm rising marshmallow-cocoa hearth fifth!
+            duration = 0.54
+            var out = [Float](repeating: 0, count: Int(duration * Float(sampleRate)))
+            // Tap 1 & gentle rebound tap 2: crisp inharmonic glazed-porcelain ceramic clink
+            let ceramicHits: [(at: Float, scale: Float)] = [(0.000, 1.0), (0.078, 0.62)]
+            for hit in ceramicHits {
+                addMode(&out, KeySoundMode(hit.at, 1780.0, 0.22 * hit.scale, 0.034, 0.0004))
+                addMode(&out, KeySoundMode(hit.at, 2890.0, 0.15 * hit.scale, 0.026, 0.0004))
+                addMode(&out, KeySoundMode(hit.at, 4380.0, 0.07 * hit.scale, 0.018, 0.0003))
+            }
+            // Warm bubbly marshmallow cocoa rise + soft hearth fifth (D5 -> A5 -> D6 -> F#6)
+            let warmNotes: [(at: Float, freq: Float, amp: Float, tau: Float)] = [
+                (0.140,  587.33, 0.19, 0.115), // D5
+                (0.205,  880.00, 0.21, 0.125), // A5
+                (0.275, 1174.66, 0.20, 0.135), // D6
+                (0.340, 1479.98, 0.17, 0.150)  // F#6
+            ]
+            for n in warmNotes {
+                addMode(&out, KeySoundMode(n.at, n.freq * 1.00, n.amp, n.tau, 0.0055))
+                addMode(&out, KeySoundMode(n.at, n.freq * 2.00, n.amp * 0.22, n.tau * 0.55, 0.0040))
+            }
+            var rawPeak: Float = 1e-6
+            for sample in out { rawPeak = max(rawPeak, abs(sample)) }
+            let ceiling: Float = 0.28
+            let gain = min(1.0, ceiling / rawPeak)
+            let fade = min(out.count, sampleRate / 80)
+            for i in 0..<out.count {
+                var g = gain
+                let remaining = out.count - i
+                if remaining < fade {
+                    g *= Float(remaining) / Float(fade)
+                }
+                out[i] *= g
+            }
+            return out
         }
 
         var out = [Float](repeating: 0, count: Int(duration * Float(sampleRate)))
@@ -571,11 +626,12 @@ final class KeySoundEngine {
         }
     }
 
-    /// Plays a pre-synthesized celesta + sleigh-bell festive chime ONLY when user audio
-    /// (typing switch sound or cat purr sound) is enabled. Reuses the 2s auto-idle stop.
-    func playHolidayChime(_ kind: HolidayChimeKind, volume: Float = 0.72) {
+    /// Plays a pre-synthesized celesta + sleigh-bell holiday chime.
+    /// Pass `forcePlay: true` for explicit user clicks on festive props (tree, cocoa mug, blind box)
+    /// so direct interactions always give immediate tactile audio feedback; reuses the 2s auto-idle stop.
+    func playHolidayChime(_ kind: HolidayChimeKind, volume: Float = 0.72, forcePlay: Bool = false) {
         let execute: () -> Void = { [weak self] in
-            self?.performPlayHolidayChime(kind, volume: volume)
+            self?.performPlayHolidayChime(kind, volume: volume, forcePlay: forcePlay)
         }
         if Thread.isMainThread {
             execute()
@@ -692,9 +748,9 @@ final class KeySoundEngine {
         scheduleIdleStop()
     }
 
-    private func performPlayHolidayChime(_ kind: HolidayChimeKind, volume: Float) {
+    private func performPlayHolidayChime(_ kind: HolidayChimeKind, volume: Float, forcePlay: Bool) {
         let settings = CatSettings.shared
-        guard settings.keySoundProfile != .off || settings.purrSoundEnabled else { return }
+        guard forcePlay || settings.keySoundProfile != .off || settings.purrSoundEnabled else { return }
         let linearGain = KeySoundSynth.perceptualGain(volume)
         guard linearGain > 1e-5 else { return }
 
