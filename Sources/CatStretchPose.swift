@@ -220,6 +220,40 @@ extension CatRenderer {
         locations: [0.0, 0.55, 1.0]
     )
 
+    private static var stretchShoulderBlendGradCache: [CatCoatTheme: CGGradient] = [:]
+    private static var stretchWhiteMittenGradCache: [CatCoatTheme: CGGradient] = [:]
+
+    private static func stretchShoulderBlendGrad(for coat: CatCoatTheme) -> CGGradient? {
+        if let cached = stretchShoulderBlendGradCache[coat] { return cached }
+        let chestBlend: RGBA
+        if coat == .orangeWhite {
+            chestBlend = RGBA.hex(0xDC8F44)
+        } else if coat == .blueWhiteGougou || coat == .chinchillaYige || coat == .silverWuhua {
+            chestBlend = poseCoatBellyRGBA(coat) ?? bodyRGBA(coat)
+        } else {
+            chestBlend = bodyRGBA(coat)
+        }
+        guard let grad = CGGradient(
+            colorsSpace: sharedRGBSpace,
+            colors: [chestBlend.withAlpha(0.92).cgColor, chestBlend.withAlpha(0.0).cgColor] as CFArray,
+            locations: [0.0, 1.0]
+        ) else { return nil }
+        stretchShoulderBlendGradCache[coat] = grad
+        return grad
+    }
+
+    private static func stretchWhiteMittenGrad(for coat: CatCoatTheme) -> CGGradient? {
+        if let cached = stretchWhiteMittenGradCache[coat] { return cached }
+        let paw = pawRGBA(coat)
+        guard let grad = CGGradient(
+            colorsSpace: sharedRGBSpace,
+            colors: [paw.withAlpha(0.0).cgColor, paw.withAlpha(1.0).cgColor] as CFArray,
+            locations: [0.0, 1.0]
+        ) else { return nil }
+        stretchWhiteMittenGradCache[coat] = grad
+        return grad
+    }
+
     // MARK: - Straight Taut Sloping Front Arm (Photo-Accurate ~14° Ramp, Zero Mid-Arm Sag)
 
     private static func stretchCubicPoint(
@@ -440,19 +474,7 @@ extension CatRenderer {
 
         // Soft feathered shoulder blend into chest/upper-rib coat (zero sleeve seam!)
         if !isFar && coat != .classicBlack {
-            let chestBlend: RGBA
-            if coat == .orangeWhite {
-                chestBlend = RGBA.hex(0xDC8F44)
-            } else if coat == .blueWhiteGougou || coat == .chinchillaYige || coat == .silverWuhua {
-                chestBlend = poseCoatBellyRGBA(coat) ?? bodyRGBA(coat)
-            } else {
-                chestBlend = bodyRGBA(coat)
-            }
-            if let shGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [chestBlend.withAlpha(0.92).cgColor, chestBlend.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let shGrad = stretchShoulderBlendGrad(for: coat) {
                 let fadeEnd = stretchCubicPoint(shoulder, c1, c2, wrist, t: 0.30)
                 ctx.drawLinearGradient(shGrad, start: shoulder, end: fadeEnd, options: [.drawsBeforeStartLocation])
             }
@@ -467,11 +489,7 @@ extension CatRenderer {
         if hasWhiteMitten {
             let cuffStart = stretchCubicPoint(shoulder, c1, c2, wrist, t: 0.72)
             let cuffSolid = stretchCubicPoint(shoulder, c1, c2, wrist, t: 0.87)
-            if let mGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [pawRGBA(coat).withAlpha(0.0).cgColor, pawRGBA(coat).withAlpha(1.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let mGrad = stretchWhiteMittenGrad(for: coat) {
                 ctx.drawLinearGradient(mGrad, start: cuffStart, end: cuffSolid, options: [.drawsAfterEndLocation])
             }
         }

@@ -150,10 +150,7 @@ private final class WelcomeCatPickerButton: NSView {
 
         chevronView.translatesAutoresizingMaskIntoConstraints = false
         chevronView.imageScaling = .scaleProportionallyDown
-        if let chevron = NSImage(systemSymbolName: "chevron.up.chevron.down", accessibilityDescription: nil) {
-            let cfg = NSImage.SymbolConfiguration(pointSize: 9.5, weight: .semibold)
-            chevronView.image = chevron.withSymbolConfiguration(cfg) ?? chevron
-        }
+        chevronView.image = VectorIcons.chevronUpDown()
         chevronView.contentTintColor = NSColor(calibratedWhite: 1.0, alpha: 0.54)
 
         addSubview(titleLabel)
@@ -382,6 +379,7 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
     private var startButton: WelcomeActionButton?
 
     private var isAnimatingOut = false
+    private var dismissGeneration: UInt64 = 0
 
     var isVisible: Bool { panel?.isVisible ?? false }
 
@@ -396,11 +394,16 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
     ) {
         self.settings = settings
         self.onChanged = onChanged
+        self.dismissGeneration &+= 1
         self.isAnimatingOut = false
 
-        // On first-launch onboarding, enable Launch at Login by default and register immediately
-        if !settings.hasShownWelcomeGuide && !LaunchAtLoginManager.isEnabled {
-            _ = LaunchAtLoginManager.setEnabled(true, openSettingsIfApprovalNeeded: false)
+        // On first-launch onboarding, enable Launch at Login by default and mark shown immediately
+        // so updates or restarts never re-open the welcome guide automatically.
+        if !settings.hasShownWelcomeGuide {
+            if !LaunchAtLoginManager.isEnabled {
+                _ = LaunchAtLoginManager.setEnabled(true, openSettingsIfApprovalNeeded: false)
+            }
+            settings.hasShownWelcomeGuide = true
         }
 
         let win = ensurePanel()
@@ -414,29 +417,6 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
             ctx.duration = 0.20
             win.animator().alphaValue = 1.0
         }
-    }
-
-    /// Renders the welcome sheet into a CGImage for offline visual QA without mutating user settings.
-    func makePreviewBitmap(duoMode: Bool) -> NSBitmapImageRep? {
-        let savedDuo = settings.duoMode
-        defer {
-            settings.duoMode = savedDuo
-            refreshCopy()
-        }
-        settings.duoMode = duoMode
-        let win = ensurePanel()
-        refreshCopy()
-        resizePanelToFitContent(animated: false)
-        guard let view = win.contentView else { return nil }
-        view.layoutSubtreeIfNeeded()
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        return rep
-    }
-
-    func closeIfOpen() {
-        guard let win = panel, win.isVisible else { return }
-        dismissPanel(markShown: false, notifyChanged: false)
     }
 
     func refreshLanguage() {
@@ -558,7 +538,8 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         let subtitle = NSTextField(wrappingLabelWithString: "")
         subtitle.font = .systemFont(ofSize: 12, weight: .regular)
         subtitle.textColor = NSColor(calibratedWhite: 1.0, alpha: 0.58)
-        subtitle.maximumNumberOfLines = 1
+        subtitle.maximumNumberOfLines = 2
+        subtitle.cell?.truncatesLastVisibleLine = true
         subtitle.preferredMaxLayoutWidth = headerTextMaxWidth
         subtitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         subtitle.translatesAutoresizingMaskIntoConstraints = false
@@ -678,10 +659,7 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
         let menuBarIcon = NSImageView()
         menuBarIcon.translatesAutoresizingMaskIntoConstraints = false
         menuBarIcon.imageScaling = .scaleProportionallyDown
-        if let sym = NSImage(systemSymbolName: "menubar.rectangle", accessibilityDescription: nil) {
-            let cfg = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
-            menuBarIcon.image = sym.withSymbolConfiguration(cfg) ?? sym
-        }
+        menuBarIcon.image = VectorIcons.menuBarRectangle()
         menuBarIcon.contentTintColor = NSColor(calibratedWhite: 1.0, alpha: 0.64)
 
         let menuBarTextWidth = Self.innerContentWidth - 12 - 18 - 10 - 12
@@ -949,23 +927,36 @@ final class WelcomeGuideWindowController: NSObject, NSWindowDelegate {
             settings.hasShownWelcomeGuide = true
         }
         guard let win = panel else {
-            if notifyChanged { onChanged?() }
+            let changedCallback = onChanged
+            onChanged = nil
+            if notifyChanged { changedCallback?() }
             return
         }
         guard win.isVisible, !isAnimatingOut else {
-            if notifyChanged { onChanged?() }
+            if !win.isVisible {
+                let changedCallback = onChanged
+                onChanged = nil
+                if notifyChanged { changedCallback?() }
+            } else if notifyChanged {
+                onChanged?()
+            }
             return
         }
+        dismissGeneration &+= 1
+        let gen = dismissGeneration
         isAnimatingOut = true
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.16
             win.animator().alphaValue = 0.0
         }, completionHandler: { [weak self] in
             guard let self else { return }
+            guard self.isAnimatingOut, self.dismissGeneration == gen else { return }
             win.orderOut(nil)
             self.isAnimatingOut = false
+            let changedCallback = self.onChanged
+            self.onChanged = nil
             if notifyChanged {
-                self.onChanged?()
+                changedCallback?()
             }
         })
     }

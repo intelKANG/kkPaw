@@ -148,11 +148,6 @@ enum KeySoundSynth {
         }
     }
 
-    /// Convenience wrapper matching two-bucket `wide` signature.
-    static func synthesize(_ profile: KeySoundProfile, down: Bool, wide: Bool, seed: UInt32 = 1) -> [Float] {
-        synthesize(profile, down: down, stabilizer: wide ? .stabilized : .standard, seed: seed)
-    }
-
     /// Synthesizes one press (`down = true`) or release (`down = false`) sample buffer using
     /// damped modal cavity synthesis and ceiling-only gain.
     static func synthesize(
@@ -561,6 +556,7 @@ final class KeySoundEngine {
     private static let variants = 6
     private static let maxVoices = 24
     private static let idleStopDelay: TimeInterval = 2.0
+    private static let idleTeardownDelay: TimeInterval = 60.0
 
     private struct Voice {
         let samples: [Float]
@@ -581,25 +577,34 @@ final class KeySoundEngine {
     private var heldKeyTimes: [PhysicalKey: CFTimeInterval] = [:]
     private var lastKeyDownProfile: KeySoundProfile = .off
     private var clipBank: [KeySoundProfile: [[Float]]] = [:]
+    private var retiredClipBanks: [KeySoundProfile: [[Float]]] = [:]
     private var holidayChimeBank: [HolidayChimeKind: [Float]] = [:]
     private var counter: UInt32 = 1
+    private var _isEngineRunning = false
 
     private var engine: AVAudioEngine?
+    private var sourceNode: AVAudioSourceNode?
     private var configChangeObserver: NSObjectProtocol?
     private var stopWork: DispatchWorkItem?
+    private var idleStopGeneration: UInt64 = 0
+    private var teardownWork: DispatchWorkItem?
+    private var teardownGeneration: UInt64 = 0
     private var lastPurrWanted = false
+    private var nextStartRetryTime: CFTimeInterval = 0
 
     var isEngineRunning: Bool {
-        engine?.isRunning == true
+        os_unfair_lock_lock(lock)
+        let running = _isEngineRunning
+        os_unfair_lock_unlock(lock)
+        return running
     }
 
-    private init() {}
+    private init() {
+        voices.reserveCapacity(Self.maxVoices)
+    }
 
     deinit {
-        if let obs = configChangeObserver {
-            NotificationCenter.default.removeObserver(obs)
-        }
-        engine?.stop()
+        teardownEngineInstance()
         lock.deinitialize(count: 1)
         lock.deallocate()
     }
@@ -665,20 +670,22 @@ final class KeySoundEngine {
         }
     }
 
-    /// Immediately silences all voices + purr and stops `AVAudioEngine`.
+    /// Immediately silences all voices + purr and tears down `AVAudioEngine` to release audio buffers.
     func stopAll() {
         let execute = { [weak self] in
             guard let self else { return }
             self.stopWork?.cancel()
             self.stopWork = nil
+            self.idleStopGeneration &+= 1
             self.lastPurrWanted = false
+            self.nextStartRetryTime = 0
             os_unfair_lock_lock(self.lock)
             self.heldKeys.removeAll()
             self.heldKeyTimes.removeAll()
-            self.voices.removeAll()
+            self.voices.removeAll(keepingCapacity: true)
             self.purr.resetImmediately()
             os_unfair_lock_unlock(self.lock)
-            self.engine?.stop()
+            self.teardownEngineInstance()
         }
         if Thread.isMainThread {
             execute()
@@ -738,11 +745,16 @@ final class KeySoundEngine {
         let clipIndex = bucket * Self.variants + variantIdx
         let sampleClip = clips[clipIndex]
 
+        let canDrainRetired = voices.isEmpty && !retiredClipBanks.isEmpty
         if voices.count >= Self.maxVoices {
             voices.removeFirst()
         }
         voices.append(Voice(samples: sampleClip, pos: 0, gain: linearGain))
         os_unfair_lock_unlock(lock)
+
+        if canDrainRetired {
+            retiredClipBanks.removeAll(keepingCapacity: false)
+        }
 
         stopWork?.cancel()
         stopWork = nil
@@ -769,11 +781,16 @@ final class KeySoundEngine {
         guard !clip.isEmpty else { return }
 
         os_unfair_lock_lock(lock)
+        let canDrainRetired = voices.isEmpty && !retiredClipBanks.isEmpty
         if voices.count >= Self.maxVoices {
             voices.removeFirst()
         }
         voices.append(Voice(samples: clip, pos: 0, gain: linearGain))
         os_unfair_lock_unlock(lock)
+
+        if canDrainRetired {
+            retiredClipBanks.removeAll(keepingCapacity: false)
+        }
 
         stopWork?.cancel()
         stopWork = nil
@@ -822,18 +839,35 @@ final class KeySoundEngine {
                 }
             }
         }
+        for (oldProfile, oldClips) in clipBank where oldProfile != profile {
+            retiredClipBanks[oldProfile] = oldClips
+        }
+        clipBank.removeAll(keepingCapacity: true)
         clipBank[profile] = built
+        retiredClipBanks.removeValue(forKey: profile)
         return built
     }
 
     private func startEngineIfNeeded() {
+        teardownWork?.cancel()
+        teardownWork = nil
+        teardownGeneration &+= 1
         if let running = engine, running.isRunning { return }
+        let now = CACurrentMediaTime()
+        if now < nextStartRetryTime {
+            return
+        }
         let audio = engine ?? makeEngine()
         engine = audio
         do {
             try audio.start()
+            nextStartRetryTime = 0
+            os_unfair_lock_lock(lock)
+            _isEngineRunning = audio.isRunning
+            os_unfair_lock_unlock(lock)
         } catch {
-            // Output device temporarily unavailable; rebuild cleanly on next trigger.
+            // Output device temporarily unavailable; back off before retrying so 60 FPS purr updates don't thrash.
+            nextStartRetryTime = now + 1.5
             teardownEngineInstance()
         }
     }
@@ -871,6 +905,7 @@ final class KeySoundEngine {
             newEngine.connect(source, to: newEngine.mainMixerNode, format: format)
         }
         newEngine.prepare()
+        sourceNode = source
 
         configChangeObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange,
@@ -888,18 +923,36 @@ final class KeySoundEngine {
     }
 
     private func teardownEngineInstance() {
+        teardownWork?.cancel()
+        teardownWork = nil
+        teardownGeneration &+= 1
         if let obs = configChangeObserver {
             NotificationCenter.default.removeObserver(obs)
             configChangeObserver = nil
         }
-        engine?.stop()
+        if let eng = engine {
+            eng.stop()
+            if let src = sourceNode {
+                eng.disconnectNodeOutput(src)
+                eng.detach(src)
+            }
+            eng.reset()
+        }
+        sourceNode = nil
         engine = nil
+        os_unfair_lock_lock(lock)
+        _isEngineRunning = false
+        voices.removeAll(keepingCapacity: true)
+        os_unfair_lock_unlock(lock)
+        retiredClipBanks.removeAll(keepingCapacity: false)
     }
 
-    /// Audio render callback: mixes active switch voices + continuous purr under `os_unfair_lock`.
+    /// Audio render callback: mixes active switch voices + continuous purr under non-blocking `os_unfair_lock_trylock`.
     private func renderAudio(into out: UnsafeMutablePointer<Float>, frames: Int) -> Bool {
         out.initialize(repeating: 0, count: frames)
-        os_unfair_lock_lock(lock)
+        guard os_unfair_lock_trylock(lock) else {
+            return false
+        }
         defer { os_unfair_lock_unlock(lock) }
 
         let hadVoices = !voices.isEmpty
@@ -908,19 +961,29 @@ final class KeySoundEngine {
             return false
         }
 
-        for i in voices.indices {
+        var i = 0
+        while i < voices.count {
             let base = voices[i].pos
-            let count = max(0, min(frames, voices[i].samples.count - base))
+            let sampleCount = voices[i].samples.count
+            let count = max(0, min(frames, sampleCount - base))
             let gain = voices[i].gain
-            let samples = voices[i].samples
-            samples.withUnsafeBufferPointer { buf in
+            voices[i].samples.withUnsafeBufferPointer { buf in
                 for j in 0..<count {
                     out[j] += buf[base + j] * gain
                 }
             }
-            voices[i].pos = base + count
+            let nextPos = base + count
+            if nextPos >= sampleCount {
+                let lastIdx = voices.count - 1
+                if i != lastIdx {
+                    voices.swapAt(i, lastIdx)
+                }
+                voices.removeLast()
+            } else {
+                voices[i].pos = nextPos
+                i += 1
+            }
         }
-        voices.removeAll { $0.pos >= $0.samples.count }
 
         let purrWrote = hasPurr && purr.renderAdd(into: out, frames: frames)
         if !hadVoices && !purrWrote {
@@ -936,9 +999,10 @@ final class KeySoundEngine {
 
     private func scheduleIdleStop() {
         stopWork?.cancel()
-        var work: DispatchWorkItem!
-        work = DispatchWorkItem { [weak self] in
-            guard let self, self.stopWork === work else { return }
+        idleStopGeneration &+= 1
+        let gen = idleStopGeneration
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.idleStopGeneration == gen else { return }
             self.stopWork = nil
             os_unfair_lock_lock(self.lock)
             let busy = !self.voices.isEmpty || self.purr.isActive
@@ -956,9 +1020,30 @@ final class KeySoundEngine {
     private func stopIdleEngine() {
         stopWork?.cancel()
         stopWork = nil
+        idleStopGeneration &+= 1
         engine?.stop()
         os_unfair_lock_lock(lock)
-        voices.removeAll()
+        _isEngineRunning = false
+        voices.removeAll(keepingCapacity: true)
         os_unfair_lock_unlock(lock)
+        retiredClipBanks.removeAll(keepingCapacity: false)
+
+        // Release AVAudioEngine + CoreAudio HAL buffers after sustained silence
+        teardownWork?.cancel()
+        teardownGeneration &+= 1
+        let tGen = teardownGeneration
+        let teardown = DispatchWorkItem { [weak self] in
+            guard let self, self.teardownGeneration == tGen else { return }
+            self.teardownWork = nil
+            guard self.engine?.isRunning != true else { return }
+            os_unfair_lock_lock(self.lock)
+            let busy = !self.voices.isEmpty || self.purr.isActive
+            os_unfair_lock_unlock(self.lock)
+            if !busy {
+                self.teardownEngineInstance()
+            }
+        }
+        teardownWork = teardown
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.idleTeardownDelay, execute: teardown)
     }
 }

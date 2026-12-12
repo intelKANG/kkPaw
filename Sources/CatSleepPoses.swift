@@ -110,54 +110,127 @@ extension CatRenderer {
         }
     }
 
-    /// Direction-agnostic tapered curved limb path (`p0 -> p1 -> p2`) with mid-belly width control
-    /// and a tangent-aligned rounded distal cap (works cleanly at any angle).
-    private static func makeSleepTaperedLimbPath(
-        p0: CGPoint,
-        p1: CGPoint,
-        p2: CGPoint,
-        w0: CGFloat,
-        wMid: CGFloat,
-        w1: CGFloat
-    ) -> CGPath {
-        let steps = 14
-        var upper: [CGPoint] = []
-        var lower: [CGPoint] = []
-        upper.reserveCapacity(steps + 1)
-        lower.reserveCapacity(steps + 1)
+    // MARK: - Cached Sleep-Pose Gradients (Zero Per-Frame Allocations)
 
-        for i in 0...steps {
-            let t = CGFloat(i) / CGFloat(steps)
-            let mt = 1.0 - t
-            let p = quadPoint(p0, p1, p2, t: t)
-            let tan = quadTangent(p0, p1, p2, t: t)
-            let len = max(0.001, hypot(tan.x, tan.y))
-            let nx = -tan.y / len
-            let ny = tan.x / len
-            let w = mt * mt * w0 + 2.0 * mt * t * wMid + t * t * w1
-            let hw = w * 0.5
-            upper.append(CGPoint(x: p.x + nx * hw, y: p.y + ny * hw))
-            lower.append(CGPoint(x: p.x - nx * hw, y: p.y - ny * hw))
-        }
+    private static let sleepTagoreSaddleGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [
+            RGBA.hex(0x5A4335, 0.72).cgColor,
+            RGBA.hex(0x8C735F, 0.34).cgColor,
+            RGBA.hex(0xF6F1EA, 0.0).cgColor
+        ] as CFArray,
+        locations: [0.0, 0.48, 1.0]
+    )
 
-        let endTan = quadTangent(p0, p1, p2, t: 1.0)
-        let endLen = max(0.001, hypot(endTan.x, endTan.y))
-        let capCtrl = CGPoint(
-            x: p2.x + (endTan.x / endLen) * (w1 * 0.58),
-            y: p2.y + (endTan.y / endLen) * (w1 * 0.58)
-        )
+    private static let sleepYigePawAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xD2DCE8, 0.56).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeLoafAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xCED8E6, 0.56).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeFaceArmAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xD0DBE8, 0.58).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeCurlAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xD2DCE9, 0.52).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeSprawlArmAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xD2DCE8, 0.44).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeDrumstickAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xD2DCE8, 0.48).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeFlankRimAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xCFD9E8, 0.54).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeHaunchAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xD2DCE8, 0.50).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
+    private static let sleepYigeSideBellyAOGrad: CGGradient? = CGGradient(
+        colorsSpace: sharedRGBSpace,
+        colors: [RGBA.hex(0xCED9E8, 0.56).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
+        locations: [0.0, 1.0]
+    )
 
-        let path = CGMutablePath()
-        path.move(to: upper[0])
-        for i in 1...steps { path.addLine(to: upper[i]) }
-        path.addQuadCurve(to: lower[steps], control: capCtrl)
-        for i in stride(from: steps - 1, through: 0, by: -1) { path.addLine(to: lower[i]) }
-        path.closeSubpath()
-        return path
+    private static var sleepDorsalPawMittenGradCache: [CatCoatTheme: CGGradient] = [:]
+    private static var sleepMittenFadeGradCache: [CatCoatTheme: CGGradient] = [:]
+    private static var sleepFaceHugShoulderGradCache: [CatCoatTheme: CGGradient] = [:]
+    private static var sleepBellyShoulderGradCache: [CatCoatTheme: CGGradient] = [:]
+
+    private static func sleepDorsalPawMittenGrad(for coat: CatCoatTheme) -> CGGradient? {
+        if let cached = sleepDorsalPawMittenGradCache[coat] { return cached }
+        let isDarkRim = (coat == .classicBlack)
+        let hasMitten = sleepCoatHasWhiteMittens(coat)
+        let baseFill: RGBA = isDarkRim ? catBlackRGBA : (hasMitten ? pawRGBA(coat) : limbRGBA(coat))
+        let wristFur: RGBA = isDarkRim ? catBlackRGBA : ((coat == .orangeWhite) ? RGBA.hex(0xDC944B) : limbRGBA(coat))
+        guard let grad = CGGradient(
+            colorsSpace: sharedRGBSpace,
+            colors: [
+                wristFur.withAlpha(0.92).cgColor,
+                wristFur.withAlpha(0.32).cgColor,
+                baseFill.withAlpha(0.0).cgColor
+            ] as CFArray,
+            locations: [0.0, 0.48, 1.0]
+        ) else { return nil }
+        sleepDorsalPawMittenGradCache[coat] = grad
+        return grad
     }
 
-    /// Open-shoulder outer rim path matching `makeSleepTaperedLimbPath` (never strokes across the base seam!).
-    private static func makeSleepTaperedLimbRimPath(
+    private static func sleepMittenFadeGrad(for coat: CatCoatTheme) -> CGGradient? {
+        if let cached = sleepMittenFadeGradCache[coat] { return cached }
+        let mit = pawRGBA(coat)
+        guard let grad = CGGradient(
+            colorsSpace: sharedRGBSpace,
+            colors: [mit.withAlpha(0.95).cgColor, mit.withAlpha(0.0).cgColor] as CFArray,
+            locations: [0.0, 1.0]
+        ) else { return nil }
+        sleepMittenFadeGradCache[coat] = grad
+        return grad
+    }
+
+    private static func sleepFaceHugShoulderGrad(for coat: CatCoatTheme) -> CGGradient? {
+        if let cached = sleepFaceHugShoulderGradCache[coat] { return cached }
+        let chestCol = (coat == .ragdollTagore ? RGBA.hex(0xEFE8DE) : (poseCoatBellyRGBA(coat) ?? bodyRGBA(coat)))
+        guard let grad = CGGradient(
+            colorsSpace: sharedRGBSpace,
+            colors: [chestCol.withAlpha(0.84).cgColor, chestCol.withAlpha(0.0).cgColor] as CFArray,
+            locations: [0.0, 1.0]
+        ) else { return nil }
+        sleepFaceHugShoulderGradCache[coat] = grad
+        return grad
+    }
+
+    private static func sleepBellyShoulderGrad(for coat: CatCoatTheme) -> CGGradient? {
+        if let cached = sleepBellyShoulderGradCache[coat] { return cached }
+        let blendCol = poseCoatBellyRGBA(coat) ?? bodyRGBA(coat)
+        guard let grad = CGGradient(
+            colorsSpace: sharedRGBSpace,
+            colors: [blendCol.withAlpha(0.87).cgColor, blendCol.withAlpha(0.0).cgColor] as CFArray,
+            locations: [0.0, 1.0]
+        ) else { return nil }
+        sleepBellyShoulderGradCache[coat] = grad
+        return grad
+    }
+
+    /// Single-pass direction-agnostic tapered curved limb builder (`p0 -> p1 -> p2`) with mid-belly width control
+    /// and a tangent-aligned rounded distal cap, returning both closed `fill` and open-shoulder `rim` paths.
+    private static func makeSleepTaperedLimbPaths(
         p0: CGPoint,
         p1: CGPoint,
         p2: CGPoint,
@@ -165,7 +238,7 @@ extension CatRenderer {
         wMid: CGFloat,
         w1: CGFloat,
         startIdx: Int = 2
-    ) -> CGPath {
+    ) -> (fill: CGPath, rim: CGPath) {
         let steps = 14
         var upper: [CGPoint] = []
         var lower: [CGPoint] = []
@@ -193,13 +266,21 @@ extension CatRenderer {
             y: p2.y + (endTan.y / endLen) * (w1 * 0.58)
         )
 
+        let fill = CGMutablePath()
+        fill.move(to: upper[0])
+        for i in 1...steps { fill.addLine(to: upper[i]) }
+        fill.addQuadCurve(to: lower[steps], control: capCtrl)
+        for i in stride(from: steps - 1, through: 0, by: -1) { fill.addLine(to: lower[i]) }
+        fill.closeSubpath()
+
         let idx = max(0, min(steps - 1, startIdx))
-        let path = CGMutablePath()
-        path.move(to: upper[idx])
-        for i in (idx + 1)...steps { path.addLine(to: upper[i]) }
-        path.addQuadCurve(to: lower[steps], control: capCtrl)
-        for i in stride(from: steps - 1, through: idx, by: -1) { path.addLine(to: lower[i]) }
-        return path
+        let rim = CGMutablePath()
+        rim.move(to: upper[idx])
+        for i in (idx + 1)...steps { rim.addLine(to: upper[i]) }
+        rim.addQuadCurve(to: lower[steps], control: capCtrl)
+        for i in stride(from: steps - 1, through: idx, by: -1) { rim.addLine(to: lower[i]) }
+
+        return (fill, rim)
     }
 
     /// Soft swept rounded longhair cloud billow for Chinchilla Yige & Ragdoll Tagore (ZERO sharp triangles!).
@@ -249,7 +330,6 @@ extension CatRenderer {
         let isYige = (coat == .chinchillaYige)
         let hasMitten = sleepCoatHasWhiteMittens(coat)
         let baseFill: RGBA = isDarkRim ? catBlackRGBA : (hasMitten ? pawRGBA(coat) : limbRGBA(coat))
-        let wristFur: RGBA = isDarkRim ? catBlackRGBA : ((coat == .orangeWhite) ? RGBA.hex(0xDC944B) : limbRGBA(coat))
         let rimCol: RGBA = isDarkRim ? blackOutlineRGBA : (isYige ? RGBA.hex(0xB4BECC, 0.54) : poseOuterRimRGBA(coat))
 
         ctx.saveGState()
@@ -302,15 +382,7 @@ extension CatRenderer {
 
         // Feathered fur transition from wrist (+X) into soft white/pale mitten toes (-X)
         if hasMitten && coat != .chinchillaYige && coat != .blueWhiteGougou && coat != .devonRex {
-            if let mittenGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [
-                    wristFur.withAlpha(0.92).cgColor,
-                    wristFur.withAlpha(0.32).cgColor,
-                    baseFill.withAlpha(0.0).cgColor
-                ] as CFArray,
-                locations: [0.0, 0.48, 1.0]
-            ) {
+            if let mittenGrad = sleepDorsalPawMittenGrad(for: coat) {
                 ctx.drawLinearGradient(
                     mittenGrad,
                     start: CGPoint(x: rx * 1.05, y: 0),
@@ -322,11 +394,7 @@ extension CatRenderer {
 
         // Subtle cool-silver plush AO on underside for pure-white Yige & light coats
         if isYige {
-            if let aoGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [RGBA.hex(0xD2DCE8, 0.56).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let aoGrad = sleepYigePawAOGrad {
                 ctx.drawLinearGradient(
                     aoGrad,
                     start: CGPoint(x: 0, y: botY + 1.0),
@@ -499,12 +567,7 @@ extension CatRenderer {
 
             // Feathered pale/white mitten wrist tip near center chest on mitted coats
             if sleepCoatHasWhiteMittens(coat) && !isYige && !isGougou && !isDevon {
-                let mitCol = pawRGBA(coat)
-                if let mGrad = CGGradient(
-                    colorsSpace: sharedRGBSpace,
-                    colors: [mitCol.withAlpha(0.95).cgColor, mitCol.withAlpha(0.0).cgColor] as CFArray,
-                    locations: [0.0, 1.0]
-                ) {
+                if let mGrad = sleepMittenFadeGrad(for: coat) {
                     ctx.drawLinearGradient(
                         mGrad,
                         start: CGPoint(x: innerX - side * 1.0, y: baseY + 3.0),
@@ -532,11 +595,7 @@ extension CatRenderer {
 
             // Subtle underside contact AO shading for plush 3D pillow weight
             if isYige {
-                if let yAo = CGGradient(
-                    colorsSpace: sharedRGBSpace,
-                    colors: [RGBA.hex(0xCED8E6, 0.56).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                    locations: [0.0, 1.0]
-                ) {
+                if let yAo = sleepYigeLoafAOGrad {
                     ctx.drawLinearGradient(
                         yAo,
                         start: CGPoint(x: midX, y: baseY + 9.2),
@@ -670,7 +729,6 @@ extension CatRenderer {
         let isDarkRim = (coat == .classicBlack)
         let isYige = (coat == .chinchillaYige)
         let isDevon = (coat == .devonRex)
-        let isTagore = (coat == .ragdollTagore)
         let armScale: CGFloat = sleepGirthSpec(coat).limbScale
 
         ctx.saveGState()
@@ -689,11 +747,7 @@ extension CatRenderer {
         let supStart = CGPoint(x: seatX - 31.0, y: seatY + 2.5)
         let supCtrl = CGPoint(x: seatX - 22.0, y: seatY + 9.2)
         let supEnd = CGPoint(x: seatX - 6.5, y: seatY + 7.8)
-        let supPath = makeSleepTaperedLimbPath(
-            p0: supStart, p1: supCtrl, p2: supEnd,
-            w0: 13.8 * armScale, wMid: 13.0 * armScale, w1: 10.6 * armScale
-        )
-        let supRim = makeSleepTaperedLimbRimPath(
+        let (supPath, supRim) = makeSleepTaperedLimbPaths(
             p0: supStart, p1: supCtrl, p2: supEnd,
             w0: 13.8 * armScale, wMid: 13.0 * armScale, w1: 10.6 * armScale,
             startIdx: 2
@@ -717,12 +771,7 @@ extension CatRenderer {
             isLimb: true
         )
         if sleepCoatHasWhiteMittens(coat) && !isYige && coat != .blueWhiteGougou && !isDevon {
-            let mit = pawRGBA(coat)
-            if let mGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [mit.withAlpha(0.95).cgColor, mit.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let mGrad = sleepMittenFadeGrad(for: coat) {
                 ctx.drawLinearGradient(mGrad, start: supEnd, end: supCtrl, options: [.drawsBeforeStartLocation])
             }
         }
@@ -792,15 +841,7 @@ extension CatRenderer {
         ctx.restoreGState()
 
         // 2b. Unified sculpted bent-arm ribbon: shoulder -> rounded outer bent elbow -> plush forearm to wrist
-        let armPath = makeSleepTaperedLimbPath(
-            p0: shoulder,
-            p1: CGPoint(x: elbow.x + 9.0, y: elbow.y + 4.0),
-            p2: wrist,
-            w0: 16.5 * armScale,
-            wMid: 15.6 * armScale,
-            w1: 13.4 * armScale
-        )
-        let armRim = makeSleepTaperedLimbRimPath(
+        let (armPath, armRim) = makeSleepTaperedLimbPaths(
             p0: shoulder,
             p1: CGPoint(x: elbow.x + 9.0, y: elbow.y + 4.0),
             p2: wrist,
@@ -852,11 +893,7 @@ extension CatRenderer {
 
         // Soft cool-silver underside AO on Yige's bent forearm so it pops cleanly over white cheek
         if isYige {
-            if let yAo = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [RGBA.hex(0xD0DBE8, 0.58).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let yAo = sleepYigeFaceArmAOGrad {
                 ctx.drawLinearGradient(
                     yAo,
                     start: CGPoint(x: elbow.x - 4.0, y: elbow.y + 10.0),
@@ -868,12 +905,7 @@ extension CatRenderer {
 
         // Soft open-shoulder fur blend into chest so ZERO blunt sleeve seam appears at the root!
         if !isDarkRim {
-            let chestCol = (isTagore ? RGBA.hex(0xEFE8DE) : (poseCoatBellyRGBA(coat) ?? bodyRGBA(coat)))
-            if let shFade = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [chestCol.withAlpha(0.84).cgColor, chestCol.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let shFade = sleepFaceHugShoulderGrad(for: coat) {
                 let fadeEnd = quadPoint(shoulder, CGPoint(x: elbow.x + 9.0, y: elbow.y + 4.0), wrist, t: 0.28)
                 ctx.drawLinearGradient(shFade, start: shoulder, end: fadeEnd, options: [.drawsBeforeStartLocation])
             }
@@ -1080,15 +1112,7 @@ extension CatRenderer {
             ctx.strokePath()
         } else if isTagore {
             // Warm seal-brown shaded upper spine & right haunch fading into creamy inner pocket
-            if let tShade = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [
-                    RGBA.hex(0x5A4335, 0.72).cgColor,
-                    RGBA.hex(0x8C735F, 0.34).cgColor,
-                    RGBA.hex(0xF6F1EA, 0.0).cgColor
-                ] as CFArray,
-                locations: [0.0, 0.48, 1.0]
-            ) {
+            if let tShade = sleepTagoreSaddleGrad {
                 ctx.drawRadialGradient(
                     tShade,
                     startCenter: CGPoint(x: cx + rx * 0.46, y: cy - ry * 0.36),
@@ -1148,11 +1172,7 @@ extension CatRenderer {
 
         // Pure-white Yige lower-rim & dorsal ambient volume shading so Yige reads richly on dark & light bgs
         if isYige {
-            if let yAo = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [RGBA.hex(0xD2DCE9, 0.52).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let yAo = sleepYigeCurlAOGrad {
                 ctx.drawLinearGradient(
                     yAo,
                     start: CGPoint(x: cx, y: cy + ry * 0.98),
@@ -1279,7 +1299,7 @@ extension CatRenderer {
     // MARK: - #4 四仰八叉露肚皮睡 (`.bellyUpSprawl`)
 
     /// Jointed bent-elbow "surrender" front arm for `四仰八叉` ("投降式弯肘翻腕前手"):
-    /// open-shoulder feathered rim (`makeStretchForearmRimPath` + soft shoulder blend — ZERO cutoff seam!)
+    /// open-shoulder tangent-aligned feathered rim (`makeSleepTaperedLimbPaths` + soft shoulder blend — ZERO cutoff seam!)
     /// + upturned 3-bean mitten paw!
     private static func drawSleepSprawlFrontArm(
         in ctx: CGContext,
@@ -1292,19 +1312,14 @@ extension CatRenderer {
     ) {
         let isDarkRim = (coat == .classicBlack)
         let isYige = (coat == .chinchillaYige)
-        let armPath = makeStretchForearmPath(
-            shoulder: shoulder,
-            control: elbow,
-            wrist: wrist,
-            startW: armWidth * 1.14,
-            endW: armWidth * 0.86
-        )
-        let armRimPath = makeStretchForearmRimPath(
-            shoulder: shoulder,
-            control: elbow,
-            wrist: wrist,
-            startW: armWidth * 1.14,
-            endW: armWidth * 0.86
+        let (armPath, armRimPath) = makeSleepTaperedLimbPaths(
+            p0: shoulder,
+            p1: elbow,
+            p2: wrist,
+            w0: armWidth * 1.14,
+            wMid: armWidth,
+            w1: armWidth * 0.86,
+            startIdx: 2
         )
 
         ctx.saveGState()
@@ -1344,11 +1359,7 @@ extension CatRenderer {
         }
 
         if isYige {
-            if let yAo = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [RGBA.hex(0xD2DCE8, 0.44).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let yAo = sleepYigeSprawlArmAOGrad {
                 ctx.drawLinearGradient(
                     yAo,
                     start: CGPoint(x: elbow.x, y: elbow.y + 8.0),
@@ -1360,12 +1371,7 @@ extension CatRenderer {
 
         // Soft feathered shoulder blend into torso/belly so ZERO straight sleeve cutoff shows!
         if !isDarkRim {
-            let blendCol = poseCoatBellyRGBA(coat) ?? bodyRGBA(coat)
-            if let shGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [blendCol.withAlpha(0.88).cgColor, blendCol.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let shGrad = sleepBellyShoulderGrad(for: coat) {
                 let fadeEnd = quadPoint(shoulder, elbow, wrist, t: 0.30)
                 ctx.drawLinearGradient(shGrad, start: shoulder, end: fadeEnd, options: [.drawsBeforeStartLocation])
             }
@@ -1398,15 +1404,7 @@ extension CatRenderer {
 
         // 1. Connecting plush bent shin/calf shaft from thigh into bunny hind foot
         let shinW: CGFloat = thighRy * 1.12
-        let shinPath = makeSleepTaperedLimbPath(
-            p0: thighCenter,
-            p1: shinCtrl,
-            p2: footPos,
-            w0: shinW,
-            wMid: shinW * 0.92,
-            w1: shinW * 0.74
-        )
-        let shinRim = makeSleepTaperedLimbRimPath(
+        let (shinPath, shinRim) = makeSleepTaperedLimbPaths(
             p0: thighCenter,
             p1: shinCtrl,
             p2: footPos,
@@ -1482,11 +1480,7 @@ extension CatRenderer {
             ctx.strokePath()
         }
         if isYige {
-            if let yAo = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [RGBA.hex(0xD2DCE8, 0.48).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let yAo = sleepYigeDrumstickAOGrad {
                 ctx.drawLinearGradient(
                     yAo,
                     start: CGPoint(x: 0, y: thighRy),
@@ -1749,12 +1743,8 @@ extension CatRenderer {
 
             if isYige {
                 // Soft cool-silver flank rim shading so pure-white Yige has plump 3D supine volume!
-                for sign: CGFloat in [-1.0, 1.0] {
-                    if let rimAo = CGGradient(
-                        colorsSpace: sharedRGBSpace,
-                        colors: [RGBA.hex(0xCFD9E8, 0.54).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                        locations: [0.0, 1.0]
-                    ) {
+                if let rimAo = sleepYigeFlankRimAOGrad {
+                    for sign: CGFloat in [-1.0, 1.0] {
                         ctx.drawLinearGradient(
                             rimAo,
                             start: CGPoint(x: sign * pelHW, y: 0),
@@ -1983,15 +1973,7 @@ extension CatRenderer {
         let isYige = (coat == .chinchillaYige)
 
         // 1. Sleek tapered lower leg: bent knee -> relaxed hock -> elongated resting hind foot
-        let lowerPath = makeSleepTaperedLimbPath(
-            p0: knee,
-            p1: hock,
-            p2: footPos,
-            w0: shinW * 1.12,
-            wMid: shinW * 0.94,
-            w1: shinW * 0.76
-        )
-        let lowerRim = makeSleepTaperedLimbRimPath(
+        let (lowerPath, lowerRim) = makeSleepTaperedLimbPaths(
             p0: knee,
             p1: hock,
             p2: footPos,
@@ -2024,12 +2006,7 @@ extension CatRenderer {
             isLimb: true
         )
         if sleepCoatHasWhiteMittens(coat) && !isYige && coat != .blueWhiteGougou && coat != .devonRex {
-            let sock = pawRGBA(coat)
-            if let sGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [sock.withAlpha(0.96).cgColor, sock.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let sGrad = sleepMittenFadeGrad(for: coat) {
                 ctx.drawLinearGradient(sGrad, start: footPos, end: hock, options: [.drawsBeforeStartLocation])
             }
         }
@@ -2091,11 +2068,7 @@ extension CatRenderer {
                 ctx.strokePath()
             }
             if isYige {
-                if let yAo = CGGradient(
-                    colorsSpace: sharedRGBSpace,
-                    colors: [RGBA.hex(0xD2DCE8, 0.50).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                    locations: [0.0, 1.0]
-                ) {
+                if let yAo = sleepYigeHaunchAOGrad {
                     ctx.drawLinearGradient(
                         yAo,
                         start: CGPoint(x: 0, y: haunchRy),
@@ -2248,11 +2221,7 @@ extension CatRenderer {
         let pillowSh = CGPoint(x: poseX - 24.0, y: 213.0)
         let pillowCtrl = CGPoint(x: poseX - 48.0 * legLenScale, y: 220.5)
         let pillowWrist = CGPoint(x: poseX - 72.0 * legLenScale, y: 224.0)
-        let pillowPath = makeSleepTaperedLimbPath(
-            p0: pillowSh, p1: pillowCtrl, p2: pillowWrist,
-            w0: armW * 1.12, wMid: armW * 0.96, w1: armW * 0.80
-        )
-        let pillowRim = makeSleepTaperedLimbRimPath(
+        let (pillowPath, pillowRim) = makeSleepTaperedLimbPaths(
             p0: pillowSh, p1: pillowCtrl, p2: pillowWrist,
             w0: armW * 1.12, wMid: armW * 0.96, w1: armW * 0.80,
             startIdx: 1
@@ -2278,12 +2247,7 @@ extension CatRenderer {
             isLimb: true
         )
         if sleepCoatHasWhiteMittens(coat) && !isYige && !isGougou && !isDevon {
-            let mit = pawRGBA(coat)
-            if let mGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [mit.withAlpha(0.95).cgColor, mit.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let mGrad = sleepMittenFadeGrad(for: coat) {
                 ctx.drawLinearGradient(mGrad, start: pillowWrist, end: pillowCtrl, options: [.drawsBeforeStartLocation])
             }
         }
@@ -2436,15 +2400,7 @@ extension CatRenderer {
             ctx.strokePath()
         } else if isTagore {
             // Warm seal-brown dorsal back & rump shading fading softly into creamy lower belly & chest
-            if let tGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [
-                    RGBA.hex(0x5A4335, 0.72).cgColor,
-                    RGBA.hex(0x8C735F, 0.34).cgColor,
-                    RGBA.hex(0xF6F1EA, 0.0).cgColor
-                ] as CFArray,
-                locations: [0.0, 0.48, 1.0]
-            ) {
+            if let tGrad = sleepTagoreSaddleGrad {
                 ctx.drawLinearGradient(
                     tGrad,
                     start: CGPoint(x: poseX + 20.0, y: shTopY),
@@ -2480,11 +2436,7 @@ extension CatRenderer {
         ctx.fillEllipse(in: CGRect(x: poseX - 20.0, y: shTopY + 1.5, width: 56.0, height: 11.0))
 
         if isYige {
-            if let yAo = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [RGBA.hex(0xCED9E8, 0.56).cgColor, RGBA.hex(0xFFFFFF, 0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let yAo = sleepYigeSideBellyAOGrad {
                 ctx.drawLinearGradient(
                     yAo,
                     start: CGPoint(x: poseX + 10.0, y: bellyBotY + 1.0),
@@ -2587,11 +2539,7 @@ extension CatRenderer {
         let nearSh = CGPoint(x: poseX - 16.0, y: 214.0)
         let nearElb = CGPoint(x: poseX - 28.0, y: 227.0)
         let nearWrist = CGPoint(x: poseX - 52.0 * legLenScale, y: 229.0)
-        let nearPath = makeSleepTaperedLimbPath(
-            p0: nearSh, p1: nearElb, p2: nearWrist,
-            w0: armW * 1.14, wMid: armW * 1.02, w1: armW * 0.84
-        )
-        let nearRim = makeSleepTaperedLimbRimPath(
+        let (nearPath, nearRim) = makeSleepTaperedLimbPaths(
             p0: nearSh, p1: nearElb, p2: nearWrist,
             w0: armW * 1.14, wMid: armW * 1.02, w1: armW * 0.84,
             startIdx: 2
@@ -2617,12 +2565,7 @@ extension CatRenderer {
             isLimb: true
         )
         if sleepCoatHasWhiteMittens(coat) && !isYige && !isGougou && !isDevon {
-            let mit = pawRGBA(coat)
-            if let mGrad = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [mit.withAlpha(0.96).cgColor, mit.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let mGrad = sleepMittenFadeGrad(for: coat) {
                 ctx.drawLinearGradient(mGrad, start: nearWrist, end: nearElb, options: [.drawsBeforeStartLocation])
             }
         }
@@ -2642,12 +2585,7 @@ extension CatRenderer {
         }
         // Open-shoulder feathered blend into chest/belly (ZERO blunt sleeve cutoff!)
         if !isDarkRim {
-            let shCol = poseCoatBellyRGBA(coat) ?? bodyRGBA(coat)
-            if let shFade = CGGradient(
-                colorsSpace: sharedRGBSpace,
-                colors: [shCol.withAlpha(0.86).cgColor, shCol.withAlpha(0.0).cgColor] as CFArray,
-                locations: [0.0, 1.0]
-            ) {
+            if let shFade = sleepBellyShoulderGrad(for: coat) {
                 let fadeEnd = quadPoint(nearSh, nearElb, nearWrist, t: 0.30)
                 ctx.drawLinearGradient(shFade, start: nearSh, end: fadeEnd, options: [.drawsBeforeStartLocation])
             }

@@ -105,7 +105,7 @@ def outputs():
             cpp+=f'        {{{str(bool(head)).lower()}, {str(head == 2).lower()}, {str(head == 4).lower()}, {float(w):.5f}f, 0x{rgb:06X}, {float(a):.5f}f, {{\n'
             cpp+='            '+', '.join('{'+f'{float(x):.5f}f, {float(y):.5f}f'+'}' for x,y in pts)+'}},\n'
         swift+='    ]\n';cpp+='    };\n    return marks;\n}\n'
-    swift+='    static func marks(for coat: CatCoatTheme) -> [CoatMark] {\n        switch coat {\n        case .shorthair: return shorthair\n        case .orangeWhite: return orangeWhite\n        default: return []\n        }\n    }\n}\n'
+    swift+='}\n'
     return {ROOT/'Sources/CoatPatterns.swift':swift,ROOT/'shared/CoatPatterns.hpp':cpp}
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--check',action='store_true');args=p.parse_args()

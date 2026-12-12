@@ -63,6 +63,8 @@ git clone https://github.com/intelKANG/kkPaw.git && cd kkPaw
 
 ## Acknowledgements & License
 
+> **Platform Note:** macOS (`Sources/`) is the actively maintained flagship with all 15 companions, Duo Mode, wardrobe accessories, and synthesized audio. The `linux/` and `windows/` directories are legacy community ports covering the 4 classic coats.
+
 Special thanks to [chanke17/KuroCat](https://github.com/chanke17/KuroCat) for the original desktop keyboard-cat inspiration.
 
 Released under the [MIT License](LICENSE).

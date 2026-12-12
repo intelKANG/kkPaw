@@ -63,6 +63,8 @@ git clone https://github.com/intelKANG/kkPaw.git && cd kkPaw
 
 ## 致谢与开源协议
 
+> **平台说明**：macOS 版本（`Sources/`）为当前持续维护的主力版本，包含全部 15 位小猫伙伴、搭档模式、百搭衣橱与实时合成音效；仓库中的 `linux/` 与 `windows/` 为早期社区跨平台移植版本（仅含 4 款经典毛色）。
+
 特别感谢 [chanke17/KuroCat](https://github.com/chanke17/KuroCat) 带来的桌面键盘猫咪创意启发。
 
 本项目基于 [MIT 协议](LICENSE) 开源。

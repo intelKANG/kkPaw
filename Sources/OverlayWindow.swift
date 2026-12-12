@@ -45,102 +45,70 @@ private struct SublayerSliceGeometry: Equatable {
     }
 }
 
-private final class SublayerBitmapPool {
-    private var ctxs: [CGContext?] = [nil, nil]
-    private var bufferIndex: Int = 0
-    private var bitmapSize: (Int, Int) = (0, 0)
-    private var colorSpaceName: CFString?
+private enum CanvasSublayerKind {
+    case pointer
+    case desk
+    case leftTail
+    case leftBuddy
+    case leftPaws
+    case rightTail
+    case rightBuddy
+    case rightPaws
+    case overlay
+}
 
-    func releaseBuffers() {
-        ctxs = [nil, nil]
-        bitmapSize = (0, 0)
-        colorSpaceName = nil
+/// Native CALayerDelegate that draws directly into WindowServer-shared IOSurface/CABackingStore
+/// (zero process-heap CGBitmapContext copies and zero CGBitmapContextCreateImage vm_copy faults).
+private final class SublayerRenderDelegate: NSObject, CALayerDelegate {
+    weak var owner: CatCanvasView?
+    let kind: CanvasSublayerKind
+    var geometry: SublayerSliceGeometry?
+    var backingScale: CGFloat = 2.0
+
+    init(owner: CatCanvasView, kind: CanvasSublayerKind) {
+        self.owner = owner
+        self.kind = kind
+        super.init()
     }
 
-    func releaseIfMismatched(pixelWidth pw: Int, pixelHeight ph: Int, colorSpaceName csName: CFString?) {
-        if bitmapSize != (0, 0) && (bitmapSize != (pw, ph) || colorSpaceName != csName) {
-            releaseBuffers()
+    func draw(_ layer: CALayer, in ctx: CGContext) {
+        guard let owner, let geometry else { return }
+        autoreleasepool {
+            ctx.clear(ctx.boundingBoxOfClipPath)
+            let invScale = 1.0 / max(1.0, backingScale)
+            let snappedSubMinX = CGFloat(geometry.pixelOriginX) / geometry.devScaleX
+            let snappedSubMinY = CGFloat(geometry.pixelOriginY) / geometry.devScaleY
+            ctx.saveGState()
+            if layer.contentsAreFlipped() {
+                ctx.scaleBy(x: geometry.devScaleX * invScale, y: geometry.devScaleY * invScale)
+            } else {
+                ctx.translateBy(x: 0, y: layer.bounds.height)
+                ctx.scaleBy(x: geometry.devScaleX * invScale, y: -geometry.devScaleY * invScale)
+            }
+            ctx.translateBy(x: -snappedSubMinX, y: -snappedSubMinY)
+            owner.drawSublayer(kind, in: ctx)
+            ctx.restoreGState()
         }
-    }
-
-    func drawImage(
-        geometry: SublayerSliceGeometry,
-        colorSpace: CGColorSpace,
-        drawBlock: (CGContext) -> Void
-    ) -> CGImage? {
-        let pw = geometry.pixelWidth
-        let ph = geometry.pixelHeight
-        let csName = colorSpace.name
-
-        if bitmapSize != (pw, ph) || colorSpaceName != csName {
-            ctxs = [nil, nil]
-            bitmapSize = (pw, ph)
-            colorSpaceName = csName
-        }
-
-        let bufIdx = bufferIndex
-        bufferIndex = 1 - bufIdx
-
-        if ctxs[bufIdx] == nil {
-            let bitmapInfo = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue
-            let bytesPerRow = ((pw * 4) + 63) & ~63
-            ctxs[bufIdx] = CGContext(
-                data: nil,
-                width: pw,
-                height: ph,
-                bitsPerComponent: 8,
-                bytesPerRow: bytesPerRow,
-                space: colorSpace,
-                bitmapInfo: bitmapInfo
-            )
-        }
-
-        guard let ctx = ctxs[bufIdx] else { return nil }
-        ctx.clear(CGRect(x: 0, y: 0, width: pw, height: ph))
-
-        let snappedSubMinX = CGFloat(geometry.pixelOriginX) / geometry.devScaleX
-        let snappedSubMinY = CGFloat(geometry.pixelOriginY) / geometry.devScaleY
-
-        ctx.saveGState()
-        ctx.translateBy(x: 0, y: CGFloat(ph))
-        ctx.scaleBy(x: geometry.devScaleX, y: -geometry.devScaleY)
-        ctx.translateBy(x: -snappedSubMinX, y: -snappedSubMinY)
-        drawBlock(ctx)
-        ctx.restoreGState()
-
-        return ctx.makeImage()
     }
 }
 
-private struct DeskPose {
+private struct PointerPose {
     struct StaticState: Equatable {
         let keyboardTheme: KeyboardTheme
         let eyeTheme: EyeColorTheme
-        let showLegends: Bool
         let usesTrackpad: Bool
         let duoMode: Bool
         let duoSpacing: DuoSpacing
         let duoSpacingPoints: CGFloat
         let flipped: Bool
+        let leftPawOnMouse: Bool
         let size: CGSize
         let pixelW: Int
         let pixelH: Int
         let colorSpaceName: CFString?
-        let marqueeMode: KeyboardMarqueeMode
-        let isMarqueeAnimating: Bool
-        let leftPawOnMouse: Bool
-        let christmasDeskDecorActive: Bool
-        let treeOrnamentStage: Int
-        let snowDustBucket: Int
-        let festiveDeskPhaseBucket: Int
-        let nightCompanionVisible: Bool
-        let nightSteamActive: Bool
-        let nightSteamPhase: Int
     }
 
     let staticState: StaticState
-    let hasKeyGlow: Bool
-    let marqueePhase: CGFloat
     let mouseOffset: CGPoint
     let mousePressLeft: CGFloat
     let mousePressRight: CGFloat
@@ -153,14 +121,86 @@ private struct DeskPose {
         pixelSize: (Int, Int),
         colorSpaceName: CFString?
     ) {
+        staticState = StaticState(
+            keyboardTheme: settings.keyboardTheme,
+            eyeTheme: settings.eyeTheme,
+            usesTrackpad: settings.effectiveUsesTrackpad,
+            duoMode: settings.duoMode,
+            duoSpacing: settings.duoSpacing,
+            duoSpacingPoints: settings.duoSpacing.points,
+            flipped: settings.flipHorizontal,
+            leftPawOnMouse: physics.leftPawOnMouse,
+            size: size,
+            pixelW: pixelSize.0,
+            pixelH: pixelSize.1,
+            colorSpaceName: colorSpaceName
+        )
+        mouseOffset = physics.mouseOffset.point
+        mousePressLeft = physics.mousePressLeft.value
+        mousePressRight = physics.mousePressRight.value
+        mousePressMiddle = physics.mousePressMiddle.value
+    }
+
+    func visiblyDiffers(from previous: PointerPose) -> Bool {
+        if staticState != previous.staticState { return true }
+        if hypot(mouseOffset.x - previous.mouseOffset.x, mouseOffset.y - previous.mouseOffset.y) >= 0.20 {
+            return true
+        }
+        let pressDelta = max(
+            abs(mousePressLeft - previous.mousePressLeft),
+            max(abs(mousePressRight - previous.mousePressRight),
+                abs(mousePressMiddle - previous.mousePressMiddle))
+        )
+        return pressDelta >= 0.025
+    }
+}
+
+private struct DeskPose {
+    struct StaticState: Equatable {
+        let keyboardTheme: KeyboardTheme
+        let eyeTheme: EyeColorTheme
+        let showLegends: Bool
+        let duoMode: Bool
+        let duoSpacing: DuoSpacing
+        let duoSpacingPoints: CGFloat
+        let flipped: Bool
+        let size: CGSize
+        let pixelW: Int
+        let pixelH: Int
+        let colorSpaceName: CFString?
+        let marqueeMode: KeyboardMarqueeMode
+        let isMarqueeAnimating: Bool
+        let christmasDeskDecorActive: Bool
+        let treeOrnamentStage: Int
+        let snowDustBucket: Int
+        let festiveDeskPhaseBucket: Int
+        let nightCompanionVisible: Bool
+        let nightSteamActive: Bool
+        let nightSteamPhase: Int
+    }
+
+    let staticState: StaticState
+    let activeKeyGlowCount: Int
+    let activeKeyGlowHash: Int
+    let maxKeyGlowBucket: Int
+    let marqueePhase: CGFloat
+
+    init(
+        duoEngine: DuoEngine,
+        settings: CatSettings,
+        size: CGSize,
+        pixelSize: (Int, Int),
+        colorSpaceName: CFString?
+    ) {
+        let physics = duoEngine.leftPhysics
         let animatingMarquee = physics.isMarqueeAnimating
         let stage = ChristmasStageController.shared
         let decorActive = settings.effectiveChristmasActive && settings.christmasDeskDecor
         let nightVisible = NightCompanionRenderer.isVisible(settings: settings)
         let nightSteamAlpha = nightVisible
             ? NightCompanionRenderer.effectiveNightSteamAlpha(
-                idleSeconds: physics.lastIdleSeconds,
-                isDeeplySettled: physics.isDeeplySettled
+                idleSeconds: duoEngine.effectiveIdleSeconds,
+                isDeeplySettled: duoEngine.isDeeplySettled
             )
             : 0
         let nightSteamActive = nightVisible && nightSteamAlpha > 0.01
@@ -169,7 +209,6 @@ private struct DeskPose {
             keyboardTheme: settings.keyboardTheme,
             eyeTheme: settings.eyeTheme,
             showLegends: settings.showKeyLegends,
-            usesTrackpad: settings.effectiveUsesTrackpad,
             duoMode: settings.duoMode,
             duoSpacing: settings.duoSpacing,
             duoSpacingPoints: settings.duoSpacing.points,
@@ -180,7 +219,6 @@ private struct DeskPose {
             colorSpaceName: colorSpaceName,
             marqueeMode: settings.marqueeMode,
             isMarqueeAnimating: animatingMarquee,
-            leftPawOnMouse: physics.leftPawOnMouse,
             christmasDeskDecorActive: decorActive,
             treeOrnamentStage: decorActive ? stage.treeOrnamentStage : 0,
             snowDustBucket: decorActive ? Int((stage.snowAccumulation * 20).rounded()) : 0,
@@ -189,39 +227,211 @@ private struct DeskPose {
             nightSteamActive: nightSteamActive,
             nightSteamPhase: nightSteamPhase
         )
-        hasKeyGlow = !physics.keyGlow.isEmpty
+        var glowCount = 0
+        var glowHash = 0
+        var maxGlow: CGFloat = 0
+        // When marquee is off, active keycap glows are rendered purely on GPU via keyGlowContainerLayer
+        // so deskLayer stays 100% frozen (0% CPU!) throughout rapid typing.
+        if animatingMarquee {
+            for (k, g) in physics.keyGlow where g > 0.001 {
+                glowCount += 1
+                glowHash ^= (k.hashValue &* 2_654_435_761)
+                if g > maxGlow { maxGlow = g }
+            }
+        }
+        activeKeyGlowCount = glowCount
+        activeKeyGlowHash = glowHash
+        maxKeyGlowBucket = glowCount > 0 ? Int((maxGlow * 14.0).rounded()) : 0
         marqueePhase = animatingMarquee ? physics.marqueePhase : 0
-        mouseOffset = physics.mouseOffset.point
-        mousePressLeft = physics.mousePressLeft.value
-        mousePressRight = physics.mousePressRight.value
-        mousePressMiddle = physics.mousePressMiddle.value
     }
 
-    func visiblyDiffers(from previous: DeskPose) -> Bool {
-        if staticState != previous.staticState { return true }
-        if hasKeyGlow || previous.hasKeyGlow { return true }
+    func keySetChanged(from previous: DeskPose) -> Bool {
+        staticState != previous.staticState
+            || activeKeyGlowCount != previous.activeKeyGlowCount
+            || activeKeyGlowHash != previous.activeKeyGlowHash
+    }
+
+    func visiblyDiffers(from previous: DeskPose, allowGlowDecay: Bool) -> Bool {
+        if keySetChanged(from: previous) { return true }
         if (staticState.isMarqueeAnimating || previous.staticState.isMarqueeAnimating)
             && abs(marqueePhase - previous.marqueePhase) >= 0.001 {
             return true
         }
-        if hypot(mouseOffset.x - previous.mouseOffset.x, mouseOffset.y - previous.mouseOffset.y) >= 0.15 {
+        if allowGlowDecay
+            && (activeKeyGlowCount > 0 || previous.activeKeyGlowCount > 0)
+            && maxKeyGlowBucket != previous.maxKeyGlowBucket {
             return true
         }
-        let pressDelta = max(
-            abs(mousePressLeft - previous.mousePressLeft),
-            max(abs(mousePressRight - previous.mousePressRight),
-                abs(mousePressMiddle - previous.mousePressMiddle))
-        )
-        return pressDelta >= 0.02
+        return false
     }
 }
 
-private struct BuddyPose {
+private struct BuddyTailPose {
     struct StaticState: Equatable {
         let duoMode: Bool
         let duoSpacing: DuoSpacing
         let duoSpacingPoints: CGFloat
         let isRightBuddy: Bool
+        let coat: CatCoatTheme
+        let mirrorTail: Bool
+        let flipped: Bool
+        let size: CGSize
+        let pixelW: Int
+        let pixelH: Int
+        let colorSpaceName: CFString?
+    }
+
+    let staticState: StaticState
+    let viewScale: CGFloat
+    let tailRoot: CGPoint
+    let tailC1: CGPoint
+    let tailC2: CGPoint
+    let tailTip: CGPoint
+    let lie: CGFloat
+
+    init(
+        physics: CatPhysics,
+        coat: CatCoatTheme,
+        duoMode: Bool,
+        duoSpacing: DuoSpacing,
+        isRightBuddy: Bool,
+        flipped: Bool,
+        size: CGSize,
+        pixelSize: (Int, Int),
+        colorSpaceName: CFString?
+    ) {
+        staticState = StaticState(
+            duoMode: duoMode,
+            duoSpacing: duoSpacing,
+            duoSpacingPoints: duoSpacing.points,
+            isRightBuddy: isRightBuddy,
+            coat: coat,
+            mirrorTail: physics.mirrorTail,
+            flipped: flipped,
+            size: size,
+            pixelW: pixelSize.0,
+            pixelH: pixelSize.1,
+            colorSpaceName: colorSpaceName
+        )
+        let activeSize = duoMode ? CGSize(width: 368.0 + duoSpacing.points, height: 320.0) : CatPhysics.soloCanvasSize
+        viewScale = max(size.width / activeSize.width, size.height / activeSize.height)
+        let curve = CatRenderer.tailCurve(physics, coat: coat)
+        tailRoot = curve.root
+        tailC1 = curve.control1
+        tailC2 = curve.control2
+        tailTip = curve.tip
+        lie = physics.lieIntensity.value
+    }
+
+    func visiblyDiffers(from previous: BuddyTailPose, pixelThreshold: CGFloat = 0.22) -> Bool {
+        if staticState != previous.staticState { return true }
+        func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+        let movement = max(
+            distance(tailRoot, previous.tailRoot),
+            distance(tailC1, previous.tailC1),
+            distance(tailC2, previous.tailC2),
+            distance(tailTip, previous.tailTip),
+            abs(lie - previous.lie) * 40.0
+        )
+        return movement * viewScale >= pixelThreshold
+    }
+}
+
+private struct BuddyPawsPose {
+    struct StaticState: Equatable {
+        let duoMode: Bool
+        let duoSpacing: DuoSpacing
+        let duoSpacingPoints: CGFloat
+        let isRightBuddy: Bool
+        let coat: CatCoatTheme
+        let flipped: Bool
+        let size: CGSize
+        let pixelW: Int
+        let pixelH: Int
+        let colorSpaceName: CFString?
+        let pawOnMouse: Bool
+        let leftPawTyping: Bool
+        let rightPawTyping: Bool
+        let hasOverriddenLeftPaw: Bool
+        let hasOverriddenRightPaw: Bool
+    }
+
+    let staticState: StaticState
+    let viewScale: CGFloat
+    let seatX: CGFloat
+    let seatY: CGFloat
+    let breath: CGFloat
+    let leftPaw: CGPoint
+    let rightPaw: CGPoint
+    let hindFoot: CGPoint
+    let hindFootActive: CGFloat
+
+    init(
+        physics: CatPhysics,
+        coat: CatCoatTheme,
+        duoMode: Bool,
+        duoSpacing: DuoSpacing,
+        isRightBuddy: Bool,
+        flipped: Bool,
+        size: CGSize,
+        pixelSize: (Int, Int),
+        colorSpaceName: CFString?
+    ) {
+        staticState = StaticState(
+            duoMode: duoMode,
+            duoSpacing: duoSpacing,
+            duoSpacingPoints: duoSpacing.points,
+            isRightBuddy: isRightBuddy,
+            coat: coat,
+            flipped: flipped,
+            size: size,
+            pixelW: pixelSize.0,
+            pixelH: pixelSize.1,
+            colorSpaceName: colorSpaceName,
+            pawOnMouse: physics.leftPawOnMouse,
+            leftPawTyping: physics.leftPawTyping,
+            rightPawTyping: physics.rightPawTyping,
+            hasOverriddenLeftPaw: duoMode && physics.duoPawOverride.left != nil,
+            hasOverriddenRightPaw: duoMode && physics.duoPawOverride.right != nil
+        )
+        let activeSize = duoMode ? CGSize(width: 368.0 + duoSpacing.points, height: 320.0) : CatPhysics.soloCanvasSize
+        viewScale = max(size.width / activeSize.width, size.height / activeSize.height)
+        let scruff = max(0, min(1, physics.scruffDrag.value))
+        let lie = max(0, min(1, physics.lieIntensity.value))
+        let lieS = lie * lie * (3.0 - 2.0 * lie)
+        seatX = CatPhysics.seatAnchor.x + physics.bodyShiftX.value
+        seatY = CatPhysics.seatAnchor.y - scruff * 22.0 + lieS * 10.0
+        breath = physics.breathingOffset
+        leftPaw = physics.leftPaw.point
+        rightPaw = physics.rightPaw.point
+        hindFoot = physics.hindFoot.point
+        hindFootActive = physics.hindFootActive.value
+    }
+
+    func visiblyDiffers(from previous: BuddyPawsPose, pixelThreshold: CGFloat = 0.25) -> Bool {
+        if staticState != previous.staticState { return true }
+        func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+        let footWeight = max(hindFootActive, previous.hindFootActive)
+        let movement = max(
+            distance(leftPaw, previous.leftPaw),
+            distance(rightPaw, previous.rightPaw),
+            distance(hindFoot, previous.hindFoot) * footWeight,
+            abs(hindFootActive - previous.hindFootActive) * 32,
+            abs(seatX - previous.seatX),
+            abs(seatY - previous.seatY),
+            abs(breath - previous.breath) * 2.0
+        )
+        return movement * viewScale >= pixelThreshold
+    }
+}
+
+private struct BuddyBodyPose {
+    struct StaticState: Equatable {
+        let duoMode: Bool
+        let duoSpacing: DuoSpacing
+        let duoSpacingPoints: CGFloat
+        let isRightBuddy: Bool
+        let isSplitMode: Bool
         let coat: CatCoatTheme
         let eyeTheme: EyeColorTheme
         let hat: CatHat
@@ -246,6 +456,7 @@ private struct BuddyPose {
     let staticState: StaticState
     let viewScale: CGFloat
     let hasEffects: Bool
+    let breath: CGFloat
     let head: CGPoint
     let bodyShiftX: CGFloat
     let bodySquash: CGFloat
@@ -288,6 +499,7 @@ private struct BuddyPose {
         duoMode: Bool,
         duoSpacing: DuoSpacing,
         isRightBuddy: Bool,
+        isSplitMode: Bool,
         flipped: Bool,
         christmasActive: Bool,
         christmasInteractions: Bool,
@@ -300,6 +512,7 @@ private struct BuddyPose {
             duoSpacing: duoSpacing,
             duoSpacingPoints: duoSpacing.points,
             isRightBuddy: isRightBuddy,
+            isSplitMode: isSplitMode,
             coat: coat,
             eyeTheme: eyeTheme,
             hat: hat,
@@ -309,11 +522,12 @@ private struct BuddyPose {
             pixelW: pixelSize.0,
             pixelH: pixelSize.1,
             colorSpaceName: colorSpaceName,
-            pawOnMouse: physics.leftPawOnMouse,
-            leftPawTyping: physics.leftPawTyping,
-            rightPawTyping: physics.rightPawTyping,
-            hasOverriddenLeftPaw: duoMode && physics.duoPawOverride.left != nil,
-            hasOverriddenRightPaw: duoMode && physics.duoPawOverride.right != nil,
+            // When split, paw state is owned exclusively by BuddyPawsPose so typing never invalidates heavy body!
+            pawOnMouse: isSplitMode ? false : physics.leftPawOnMouse,
+            leftPawTyping: isSplitMode ? false : physics.leftPawTyping,
+            rightPawTyping: isSplitMode ? false : physics.rightPawTyping,
+            hasOverriddenLeftPaw: isSplitMode ? false : (duoMode && physics.duoPawOverride.left != nil),
+            hasOverriddenRightPaw: isSplitMode ? false : (duoMode && physics.duoPawOverride.right != nil),
             isHappyClosedEyes: physics.isHappyClosedEyes,
             isBlissfulSquint: physics.isBlissfulSquint,
             sleepStyle: physics.sleepStyle,
@@ -339,17 +553,24 @@ private struct BuddyPose {
             || physics.scruffDrag.value > 0.02
             || physics.scruffDizzyIntensity.value > 0.02
 
+        breath = physics.breathingOffset
         head = CatRenderer.headPosition(physics, coat: coat)
         bodyShiftX = physics.bodyShiftX.value
         bodySquash = physics.bodySquash.value
         bodyTilt = physics.bodyTilt.value
-        let tailCurve = CatRenderer.tailCurve(physics)
-        tail = tailCurve.tip
-        tailBend = tailCurve.control2
-        leftPaw = physics.leftPaw.point
-        rightPaw = physics.rightPaw.point
-        hindFoot = physics.hindFoot.point
-        hindFootActive = physics.hindFootActive.value
+        if isSplitMode {
+            // Tail is owned by ultra-light 60 FPS BuddyTailPose so continuous tail sway never invalidates heavy body!
+            tail = .zero
+            tailBend = .zero
+        } else {
+            let tailCurve = CatRenderer.tailCurve(physics, coat: coat)
+            tail = tailCurve.tip
+            tailBend = tailCurve.control2
+        }
+        leftPaw = isSplitMode ? .zero : physics.leftPaw.point
+        rightPaw = isSplitMode ? .zero : physics.rightPaw.point
+        hindFoot = isSplitMode ? .zero : physics.hindFoot.point
+        hindFootActive = isSplitMode ? 0 : physics.hindFootActive.value
         eyeClosure = physics.effectiveEyeClosure
         pupilScale = physics.pupilScale.value
         huntIntensity = min(1.0, physics.huntIntensity.value + physics.duoHuntBoost)
@@ -377,7 +598,109 @@ private struct BuddyPose {
         duoGroomLickPhase = physics.duoGroomLickPhase
     }
 
-    func visiblyDiffers(from previous: BuddyPose) -> Bool {
+    /// True ONLY when non-affine / 3D / expression / texture state has changed beyond `pixelThreshold`
+    /// (requiring a CPU CoreGraphics vector redraw). Pure typing squash/tilt/shift & idle breathing
+    /// return false here so they animate at full 60 FPS purely on the GPU via `gpuElasticTransform`.
+    func requiresVectorRedraw(from baked: BuddyBodyPose, pixelThreshold: CGFloat = 0.25) -> Bool {
+        if staticState != baked.staticState || hasEffects || baked.hasEffects {
+            return true
+        }
+        if musicHeadphoneIntensity > 0.02 && abs(musicBeatPhase - baked.musicBeatPhase) >= 0.02 {
+            return true
+        }
+        if accessoryJigglePhase > 0.32 || baked.accessoryJigglePhase > 0.32 {
+            return true
+        }
+        // Keep GPU elastic transform within a tight distortion-free envelope
+        if abs(bodySquash - baked.bodySquash) > 0.14
+            || abs(bodyTilt - baked.bodyTilt) > 0.14
+            || abs(headTilt - baked.headTilt) > 0.14
+            || abs(bodyShiftX - baked.bodyShiftX) > 10.0
+            || abs(head.x - baked.head.x) > 10.0
+            || abs(head.y - baked.head.y) > 8.0 {
+            return true
+        }
+        func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+        let footWeight = max(hindFootActive, baked.hindFootActive)
+        var movement = max(
+            distance(tail, baked.tail),
+            distance(tailBend, baked.tailBend),
+            distance(leftPaw, baked.leftPaw),
+            distance(rightPaw, baked.rightPaw),
+            distance(hindFoot, baked.hindFoot) * footWeight,
+            abs(hindFootActive - baked.hindFootActive) * 32,
+            abs(eyeClosure - baked.eyeClosure) * 40,
+            abs(pupilScale - baked.pupilScale) * 14,
+            abs(huntIntensity - baked.huntIntensity) * 36,
+            abs(earFold - baked.earFold) * 22
+        )
+        movement = max(
+            movement,
+            abs(yawn - baked.yawn) * 30,
+            abs(lie - baked.lie) * 62,
+            distance(headTurn, baked.headTurn) * 24,
+            distance(eyeGaze, baked.eyeGaze) * 10,
+            abs(musicHeadphoneIntensity - baked.musicHeadphoneIntensity) * 24,
+            abs(musicBeatPhase - baked.musicBeatPhase) * 4.0,
+            abs(scruffSwingY - baked.scruffSwingY) * 20,
+            abs(scruffDizzyIntensity - baked.scruffDizzyIntensity) * 24,
+            abs(bellyUpBlend - baked.bellyUpBlend) * 80,
+            abs(downwardDogBlend - baked.downwardDogBlend) * 80,
+            abs(downwardDogPeakPulse - baked.downwardDogPeakPulse) * 24,
+            abs(snackMunchPhase - baked.snackMunchPhase) * 18,
+            abs(snackCheekPuff - baked.snackCheekPuff) * 40,
+            abs(blepAmount - baked.blepAmount) * 40,
+            abs(duoGroomLickPhase - baked.duoGroomLickPhase) * 36
+        )
+        return movement * viewScale >= pixelThreshold
+    }
+
+    /// True when the affine GPU-elastic properties (squash, tilt, shift, head bob, breathing)
+    /// changed visibly since the last displayed GPU transform.
+    func elasticDiffers(from displayed: BuddyBodyPose, pixelThreshold: CGFloat = 0.14) -> Bool {
+        let movement = max(
+            abs(bodyShiftX - displayed.bodyShiftX),
+            abs(bodySquash - displayed.bodySquash) * 42.0,
+            abs(bodyTilt - displayed.bodyTilt) * 48.0,
+            abs(headTilt - displayed.headTilt) * 42.0,
+            abs(head.y - displayed.head.y) * 0.65,
+            abs(breath - displayed.breath) * 1.4
+        )
+        return movement * viewScale >= pixelThreshold
+    }
+
+    /// GPU-composited affine elastic transform anchored at the seated base (`anchorPoint = (0.5, 0.84)`):
+    /// delivers silky 60 FPS typing bounce & idle breathing with 0% CoreGraphics CPU redraws!
+    func gpuElasticTransform(
+        from baked: BuddyBodyPose,
+        viewScaleX: CGFloat,
+        viewScaleY: CGFloat,
+        flipped: Bool
+    ) -> CATransform3D {
+        let baseSquash = max(0.75, baked.bodySquash)
+        let squashRatio = max(0.88, min(1.12, bodySquash / baseSquash))
+        let breathScale = 1.0 + (breath - baked.breath) * 0.0045
+        let sy = max(0.88, min(1.12, squashRatio * breathScale))
+        let sx = 1.0 + (1.0 - sy) * 0.45
+        let sign: CGFloat = flipped ? -1.0 : 1.0
+        let dRot = ((bodyTilt - baked.bodyTilt) + (headTilt - baked.headTilt) * 0.38) * sign
+        let dTx = (bodyShiftX - baked.bodyShiftX) * viewScaleX * sign
+        let dTy = (head.y - baked.head.y) * 0.25 * viewScaleY
+
+        var t = CATransform3DIdentity
+        if abs(dTx) > 0.02 || abs(dTy) > 0.02 {
+            t = CATransform3DTranslate(t, dTx, dTy, 0)
+        }
+        if abs(dRot) > 0.0004 {
+            t = CATransform3DRotate(t, dRot, 0, 0, 1)
+        }
+        if abs(sx - 1.0) > 0.0005 || abs(sy - 1.0) > 0.0005 {
+            t = CATransform3DScale(t, sx, sy, 1)
+        }
+        return t
+    }
+
+    func visiblyDiffers(from previous: BuddyBodyPose, pixelThreshold: CGFloat = 0.35) -> Bool {
         if staticState != previous.staticState || hasEffects || previous.hasEffects {
             return true
         }
@@ -423,7 +746,7 @@ private struct BuddyPose {
             abs(blepAmount - previous.blepAmount) * 40,
             abs(duoGroomLickPhase - previous.duoGroomLickPhase) * 36
         )
-        return movement * viewScale >= 0.14
+        return movement * viewScale >= pixelThreshold
     }
 }
 
@@ -466,11 +789,9 @@ private struct OverlayPose {
             left.duoPawOverride.left != nil || left.duoPawOverride.right != nil
             || right.duoPawOverride.left != nil || right.duoPawOverride.right != nil
         )
-        let hasKeycaps = !left.floatingKeycaps.isEmpty || (isDuo && !right.floatingKeycaps.isEmpty)
         let hasChristmasOverlay = ChristmasStageController.shared.hasVisibleOverlay(isDeeplySettled: duoEngine.isDeeplySettled)
         return hasOverriddenPaws
             || !duoEngine.duoSparks.isEmpty
-            || hasKeycaps
             || hasChristmasOverlay
             || settings.isEditMode
             || status.needsAttention
@@ -491,6 +812,7 @@ private struct OverlayPose {
         let xmasActive = settings.effectiveChristmasActive
         let giftOrXmas = xmasActive || stage.hasActiveGiftOrEffects
         let motionActive = stage.hasActiveMotion
+        let needsAttention = status.needsAttention
         staticState = StaticState(
             duoMode: isDuo,
             duoSpacing: settings.duoSpacing,
@@ -505,8 +827,8 @@ private struct OverlayPose {
             colorSpaceName: colorSpaceName,
             isEditMode: settings.isEditMode,
             language: settings.language,
-            showPermissionPill: status.needsAttention,
-            permissionPillText: status.permissionPillText,
+            showPermissionPill: needsAttention,
+            permissionPillText: needsAttention ? status.permissionPillText : "",
             christmasActive: xmasActive,
             christmasSnow: settings.christmasSnow,
             giftPhase: giftOrXmas ? stage.giftPhase : .hidden,
@@ -516,8 +838,7 @@ private struct OverlayPose {
             left.duoPawOverride.left != nil || left.duoPawOverride.right != nil
             || right.duoPawOverride.left != nil || right.duoPawOverride.right != nil
         )
-        let hasKeycaps = !left.floatingKeycaps.isEmpty || (isDuo && !right.floatingKeycaps.isEmpty)
-        hasAnimatingContent = hasOverriddenPaws || !duoEngine.duoSparks.isEmpty || hasKeycaps || motionActive
+        hasAnimatingContent = hasOverriddenPaws || !duoEngine.duoSparks.isEmpty || motionActive
         christmasMotionActive = motionActive
         if motionActive {
             giftWobblePhase = stage.giftWobblePhase
@@ -568,24 +889,136 @@ final class CatCanvasView: NSView {
     private var dragStartWindowOrigin: CGPoint = .zero
     private var hasCustomCursor = false
 
-    // 4 dirty-tracked hardware-composited sublayers (back-to-front)
+    private final class BuddyLayerSlot {
+        let isRightBuddy: Bool
+        let tailLayer: CALayer
+        let bodyLayer: CALayer
+        let pawsLayer: CALayer
+        var tailDelegate: SublayerRenderDelegate?
+        var bodyDelegate: SublayerRenderDelegate?
+        var pawsDelegate: SublayerRenderDelegate?
+
+        var lastTailPose: BuddyTailPose?
+        var lastBodyPose: BuddyBodyPose?
+        var lastBodyDisplayPose: BuddyBodyPose?
+        var lastPawsPose: BuddyPawsPose?
+        var hasTailBacking = false
+        var hasBodyBacking = false
+        var hasPawsBacking = false
+        var lastBodyRenderTime: CFTimeInterval = 0
+
+        init(isRightBuddy: Bool) {
+            self.isRightBuddy = isRightBuddy
+            self.tailLayer = CatCanvasView.makeSublayer(initiallyHidden: true)
+            self.bodyLayer = CatCanvasView.makeSublayer(initiallyHidden: isRightBuddy)
+            self.pawsLayer = CatCanvasView.makeSublayer(initiallyHidden: true)
+            self.bodyLayer.anchorPoint = CGPoint(x: 0.5, y: 0.84)
+        }
+
+        func attachDelegates(
+            owner: CatCanvasView,
+            tailKind: CanvasSublayerKind,
+            bodyKind: CanvasSublayerKind,
+            pawsKind: CanvasSublayerKind
+        ) {
+            let td = SublayerRenderDelegate(owner: owner, kind: tailKind)
+            let bd = SublayerRenderDelegate(owner: owner, kind: bodyKind)
+            let pd = SublayerRenderDelegate(owner: owner, kind: pawsKind)
+            tailDelegate = td
+            bodyDelegate = bd
+            pawsDelegate = pd
+            tailLayer.delegate = td
+            bodyLayer.delegate = bd
+            pawsLayer.delegate = pd
+        }
+
+        func detachDelegates() {
+            tailLayer.delegate = nil
+            bodyLayer.delegate = nil
+            pawsLayer.delegate = nil
+        }
+
+        func invalidateCachedPoses() {
+            lastTailPose = nil
+            lastBodyPose = nil
+            lastBodyDisplayPose = nil
+            lastPawsPose = nil
+        }
+
+        func hideAndReleaseTail() {
+            if !tailLayer.isHidden { tailLayer.isHidden = true }
+            if hasTailBacking || tailLayer.contents != nil {
+                tailLayer.contents = nil
+                hasTailBacking = false
+            }
+            lastTailPose = nil
+        }
+
+        func hideAndReleasePaws() {
+            if !pawsLayer.isHidden { pawsLayer.isHidden = true }
+            if hasPawsBacking || pawsLayer.contents != nil {
+                pawsLayer.contents = nil
+                hasPawsBacking = false
+            }
+            lastPawsPose = nil
+        }
+
+        func hideAndReleaseAll() {
+            hideAndReleaseTail()
+            if !bodyLayer.isHidden { bodyLayer.isHidden = true }
+            if hasBodyBacking || bodyLayer.contents != nil {
+                bodyLayer.contents = nil
+                hasBodyBacking = false
+            }
+            bodyLayer.transform = CATransform3DIdentity
+            lastBodyPose = nil
+            lastBodyDisplayPose = nil
+            hideAndReleasePaws()
+        }
+    }
+
+    private struct BuddySlotFrameContext {
+        let settings: CatSettings
+        let isDuo: Bool
+        let duoSpacing: DuoSpacing
+        let spacing: CGFloat
+        let canvasSize: CGSize
+        let viewSize: CGSize
+        let backingScale: CGFloat
+        let fullPW: Int
+        let fullPH: Int
+        let colorSpaceName: CFString?
+        let flipped: Bool
+        let now: CFTimeInterval
+    }
+
+    // 9 dirty-tracked native IOSurface-backed sublayers + 2 GPU sprite containers (exact painter's z-order)
+    private let pointerLayer = CatCanvasView.makeSublayer()
     private let deskLayer = CatCanvasView.makeSublayer()
-    private let leftBuddyLayer = CatCanvasView.makeSublayer()
-    private let rightBuddyLayer = CatCanvasView.makeSublayer(initiallyHidden: true)
+    private let keyGlowContainerLayer = CatCanvasView.makeSublayer(initiallyHidden: true)
+    private let leftBuddySlot = BuddyLayerSlot(isRightBuddy: false)
+    private let rightBuddySlot = BuddyLayerSlot(isRightBuddy: true)
+    private let keycapContainerLayer = CatCanvasView.makeSublayer(initiallyHidden: true)
     private let overlayLayer = CatCanvasView.makeSublayer(initiallyHidden: true)
 
-    // Independent double-buffered BGRA8888 bitmap pools per sublayer
-    private let deskBitmapPool = SublayerBitmapPool()
-    private let leftBuddyBitmapPool = SublayerBitmapPool()
-    private let rightBuddyBitmapPool = SublayerBitmapPool()
-    private let overlayBitmapPool = SublayerBitmapPool()
+    private lazy var pointerDelegate = SublayerRenderDelegate(owner: self, kind: .pointer)
+    private lazy var deskDelegate = SublayerRenderDelegate(owner: self, kind: .desk)
+    private lazy var overlayDelegate = SublayerRenderDelegate(owner: self, kind: .overlay)
 
+    // Reusable GPU CALayers for pressed/glowing keycaps and flying mechanical keycap sprites (0% CPU!)
+    private var keyGlowPoolLayers: [CALayer] = []
+    private var keycapPoolLayers: [CALayer] = []
+
+    private var lastPointerPose: PointerPose?
     private var lastDeskPose: DeskPose?
-    private var lastLeftBuddyPose: BuddyPose?
-    private var lastRightBuddyPose: BuddyPose?
     private var lastOverlayPose: OverlayPose?
+    private var hasPointerBacking = false
+    private var hasDeskBacking = false
+    private var hasOverlayBacking = false
+    private var lastDeskRenderTime: CFTimeInterval = 0
+    private var lastRasterizedViewSize: CGSize = .zero
 
-    private static let fallbackColorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    private static let srgbColorSpace = CatRenderer.sharedRGBSpace
     private static let disabledLayerActions: [String: CAAction] = [
         "contents": NSNull(),
         "bounds": NSNull(),
@@ -594,16 +1027,42 @@ final class CatCanvasView: NSView {
         "contentsScale": NSNull(),
         "sublayers": NSNull(),
         "onOrderIn": NSNull(),
-        "onOrderOut": NSNull()
+        "onOrderOut": NSNull(),
+        "transform": NSNull(),
+        "opacity": NSNull(),
+        "anchorPoint": NSNull()
     ]
 
     private static func makeSublayer(initiallyHidden: Bool = false) -> CALayer {
         let sub = CALayer()
         sub.isOpaque = false
         sub.backgroundColor = CGColor.clear
+        sub.contentsFormat = .RGBA8Uint
         sub.isHidden = initiallyHidden
         sub.actions = disabledLayerActions
         return sub
+    }
+
+    private static func pointerCanvasSubRect(
+        isDuo: Bool,
+        spacing: CGFloat,
+        canvasSize: CGSize,
+        flipped: Bool
+    ) -> CGRect {
+        let kbOffsetX: CGFloat = isDuo ? (4.0 + spacing * 0.5) : 0.0
+        let unflippedX = max(0, kbOffsetX + 30.0)
+        let w = min(96.0, max(1.0, canvasSize.width - unflippedX))
+        let x = flipped ? max(0, canvasSize.width - unflippedX - w) : unflippedX
+        let topY: CGFloat = 218.0
+        return CGRect(x: x, y: topY, width: w, height: min(86.0, max(1.0, canvasSize.height - topY)))
+    }
+
+    private static func deskCanvasSubRect(canvasSize: CGSize, hasTallProps: Bool) -> CGRect {
+        if hasTallProps {
+            return CGRect(origin: .zero, size: canvasSize)
+        }
+        let topY: CGFloat = 176.0
+        return CGRect(x: 0, y: topY, width: canvasSize.width, height: max(1.0, canvasSize.height - topY))
     }
 
     private static func buddyCanvasSubRect(
@@ -623,7 +1082,55 @@ final class CatCanvasView: NSView {
         return CGRect(x: x, y: 0, width: subW, height: h)
     }
 
+    private static func buddyTailSubRect(
+        isDuo: Bool,
+        spacing: CGFloat,
+        isRightBuddy: Bool,
+        mirrorTail: Bool,
+        flipped: Bool
+    ) -> CGRect {
+        let canvasWidth: CGFloat = isDuo ? (368.0 + spacing) : CatPhysics.soloCanvasSize.width
+        let xOffset: CGFloat = isDuo ? (isRightBuddy ? (4.0 + spacing) : 4.0) : 0.0
+        let localMinX: CGFloat = mirrorTail ? 34.0 : 188.0
+        let localMaxX: CGFloat = mirrorTail ? 180.0 : 334.0
+        let rawMinX = max(0, xOffset + localMinX)
+        let rawMaxX = min(canvasWidth, xOffset + localMaxX)
+        let subW = max(1.0, rawMaxX - rawMinX)
+        let x = flipped ? (canvasWidth - rawMaxX) : rawMinX
+        return CGRect(x: x, y: 122.0, width: subW, height: 148.0)
+    }
+
+    private static func buddyBodySubRect(
+        isDuo: Bool,
+        spacing: CGFloat,
+        isRightBuddy: Bool,
+        flipped: Bool,
+        canSplit: Bool
+    ) -> CGRect {
+        guard canSplit else {
+            return buddyCanvasSubRect(isDuo: isDuo, spacing: spacing, isRightBuddy: isRightBuddy, flipped: flipped)
+        }
+        let canvasWidth: CGFloat = isDuo ? (368.0 + spacing) : CatPhysics.soloCanvasSize.width
+        let xOffset: CGFloat = isDuo ? (isRightBuddy ? (4.0 + spacing) : 4.0) : 0.0
+        let rawMinX = max(0, xOffset + 86.0)
+        let rawMaxX = min(canvasWidth, xOffset + 282.0)
+        let subW = max(1.0, rawMaxX - rawMinX)
+        let x = flipped ? (canvasWidth - rawMaxX) : rawMinX
+        return CGRect(x: x, y: 16.0, width: subW, height: 248.0)
+    }
+
+    private static func buddyPawsSubRect(
+        isDuo: Bool,
+        spacing: CGFloat,
+        isRightBuddy: Bool,
+        flipped: Bool
+    ) -> CGRect {
+        let base = buddyCanvasSubRect(isDuo: isDuo, spacing: spacing, isRightBuddy: isRightBuddy, flipped: flipped)
+        return CGRect(x: base.minX, y: 148.0, width: base.width, height: 168.0)
+    }
+
     var isDraggingOrResizing: Bool { isDragging || activeResizeCorner >= 0 }
+    var isCursorInsideWindow: Bool { wasCursorInsideWindow }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -640,12 +1147,25 @@ final class CatCanvasView: NSView {
         configureLayerBacking()
     }
 
+    deinit {
+        pointerLayer.delegate = nil
+        deskLayer.delegate = nil
+        leftBuddySlot.detachDelegates()
+        rightBuddySlot.detachDelegates()
+        overlayLayer.delegate = nil
+    }
+
     private func configureLayerBacking() {
         let settings = CatSettings.shared
         duoEngine.leftPhysics.assignedHat = settings.hat
         duoEngine.leftPhysics.assignedAccessory = settings.accessory
         duoEngine.rightPhysics.assignedHat = settings.partnerHat
         duoEngine.rightPhysics.assignedAccessory = settings.partnerAccessory
+        pointerLayer.delegate = pointerDelegate
+        deskLayer.delegate = deskDelegate
+        leftBuddySlot.attachDelegates(owner: self, tailKind: .leftTail, bodyKind: .leftBuddy, pawsKind: .leftPaws)
+        rightBuddySlot.attachDelegates(owner: self, tailKind: .rightTail, bodyKind: .rightBuddy, pawsKind: .rightPaws)
+        overlayLayer.delegate = overlayDelegate
         wantsLayer = true
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         if let root = layer {
@@ -660,19 +1180,436 @@ final class CatCanvasView: NSView {
         if rootLayer.contents != nil {
             rootLayer.contents = nil
         }
-        if deskLayer.superlayer !== rootLayer
-            || leftBuddyLayer.superlayer !== rootLayer
-            || rightBuddyLayer.superlayer !== rootLayer
+        if pointerLayer.superlayer !== rootLayer
+            || deskLayer.superlayer !== rootLayer
+            || keyGlowContainerLayer.superlayer !== rootLayer
+            || leftBuddySlot.tailLayer.superlayer !== rootLayer
+            || leftBuddySlot.bodyLayer.superlayer !== rootLayer
+            || leftBuddySlot.pawsLayer.superlayer !== rootLayer
+            || rightBuddySlot.tailLayer.superlayer !== rootLayer
+            || rightBuddySlot.bodyLayer.superlayer !== rootLayer
+            || rightBuddySlot.pawsLayer.superlayer !== rootLayer
+            || keycapContainerLayer.superlayer !== rootLayer
             || overlayLayer.superlayer !== rootLayer {
-            rootLayer.sublayers = [deskLayer, leftBuddyLayer, rightBuddyLayer, overlayLayer]
+            rootLayer.sublayers = [
+                pointerLayer,
+                deskLayer,
+                keyGlowContainerLayer,
+                leftBuddySlot.tailLayer,
+                leftBuddySlot.bodyLayer,
+                leftBuddySlot.pawsLayer,
+                rightBuddySlot.tailLayer,
+                rightBuddySlot.bodyLayer,
+                rightBuddySlot.pawsLayer,
+                keycapContainerLayer,
+                overlayLayer
+            ]
         }
     }
 
+    private func positionLayer(_ layer: CALayer, with frame: CGRect, transform: CATransform3D = CATransform3DIdentity) {
+        let targetBounds = CGRect(origin: .zero, size: frame.size)
+        let anchor = layer.anchorPoint
+        let targetPos = CGPoint(
+            x: frame.minX + frame.width * anchor.x,
+            y: frame.minY + frame.height * anchor.y
+        )
+        if layer.bounds != targetBounds { layer.bounds = targetBounds }
+        if layer.position != targetPos { layer.position = targetPos }
+        if !CATransform3DEqualToTransform(layer.transform, transform) {
+            layer.transform = transform
+        }
+    }
+
+    private func canUseGPUElasticBody(
+        for p: CatPhysics,
+        canSplit: Bool,
+        now: CFTimeInterval
+    ) -> Bool {
+        guard canSplit else { return false }
+        let mouseMovingAnywhere = (now - InputEngine.shared.lastMouseMoveTime) < 0.45
+        if mouseMovingAnywhere || wasCursorInsideWindow { return false }
+        return p.lieIntensity.value < 0.05
+            && !p.isBlinking
+            && !p.isYawning
+            && p.petHeadIntensity <= 0.02
+            && p.petBodyIntensity <= 0.02
+            && p.huntIntensity.value <= 0.02
+            && p.accessoryJigglePhase <= 0.32
+    }
+
     func invalidateCachedLayerPoses() {
+        lastPointerPose = nil
         lastDeskPose = nil
-        lastLeftBuddyPose = nil
-        lastRightBuddyPose = nil
+        leftBuddySlot.invalidateCachedPoses()
+        rightBuddySlot.invalidateCachedPoses()
         lastOverlayPose = nil
+    }
+
+    fileprivate func drawSublayer(_ kind: CanvasSublayerKind, in ctx: CGContext) {
+        let settings = CatSettings.shared
+        let isDuo = settings.duoMode
+        let spacing = settings.duoSpacing.points
+        let canvasWidth = isDuo ? (368.0 + spacing) : CatPhysics.soloCanvasSize.width
+        let flipped = settings.flipHorizontal
+        let leftPhysics = duoEngine.leftPhysics
+        let rightPhysics = duoEngine.rightPhysics
+        let leftDuoX: CGFloat = 4.0
+        let rightDuoX: CGFloat = 4.0 + spacing
+
+        switch kind {
+        case .pointer:
+            CatRenderer.drawPointerLayer(
+                in: ctx,
+                physics: leftPhysics,
+                isDuo: isDuo,
+                flipped: flipped
+            )
+        case .desk:
+            CatRenderer.drawDeskLayer(
+                in: ctx,
+                physics: leftPhysics,
+                isDuo: isDuo,
+                flipped: flipped,
+                includePointer: false,
+                skipKeyGlow: !leftPhysics.isMarqueeAnimating
+            )
+        case .leftTail:
+            CatRenderer.drawBuddyLayer(
+                in: ctx,
+                physics: leftPhysics,
+                coat: settings.coatTheme,
+                eyeTheme: settings.eyeTheme,
+                xOffset: isDuo ? leftDuoX : 0.0,
+                canvasWidth: canvasWidth,
+                flipped: flipped,
+                skipOverriddenPaws: isDuo,
+                pass: .tailOnly
+            )
+        case .leftBuddy:
+            let split = leftBuddySlot.lastBodyPose?.staticState.isSplitMode
+                ?? CatRenderer.canSplitBuddyBodyAndPaws(physics: leftPhysics, coat: settings.coatTheme)
+            CatRenderer.drawBuddyLayer(
+                in: ctx,
+                physics: leftPhysics,
+                coat: settings.coatTheme,
+                eyeTheme: settings.eyeTheme,
+                xOffset: isDuo ? leftDuoX : 0.0,
+                canvasWidth: canvasWidth,
+                flipped: flipped,
+                skipOverriddenPaws: isDuo,
+                pass: split ? .bodyOnly : .full
+            )
+        case .leftPaws:
+            CatRenderer.drawBuddyLayer(
+                in: ctx,
+                physics: leftPhysics,
+                coat: settings.coatTheme,
+                eyeTheme: settings.eyeTheme,
+                xOffset: isDuo ? leftDuoX : 0.0,
+                canvasWidth: canvasWidth,
+                flipped: flipped,
+                skipOverriddenPaws: isDuo,
+                pass: .pawsOnly
+            )
+        case .rightTail:
+            CatRenderer.drawBuddyLayer(
+                in: ctx,
+                physics: rightPhysics,
+                coat: settings.partnerCoatTheme,
+                eyeTheme: settings.partnerEyeTheme,
+                xOffset: rightDuoX,
+                canvasWidth: canvasWidth,
+                flipped: flipped,
+                skipOverriddenPaws: true,
+                pass: .tailOnly
+            )
+        case .rightBuddy:
+            let split = rightBuddySlot.lastBodyPose?.staticState.isSplitMode
+                ?? CatRenderer.canSplitBuddyBodyAndPaws(physics: rightPhysics, coat: settings.partnerCoatTheme)
+            CatRenderer.drawBuddyLayer(
+                in: ctx,
+                physics: rightPhysics,
+                coat: settings.partnerCoatTheme,
+                eyeTheme: settings.partnerEyeTheme,
+                xOffset: rightDuoX,
+                canvasWidth: canvasWidth,
+                flipped: flipped,
+                skipOverriddenPaws: true,
+                pass: split ? .bodyOnly : .full
+            )
+        case .rightPaws:
+            CatRenderer.drawBuddyLayer(
+                in: ctx,
+                physics: rightPhysics,
+                coat: settings.partnerCoatTheme,
+                eyeTheme: settings.partnerEyeTheme,
+                xOffset: rightDuoX,
+                canvasWidth: canvasWidth,
+                flipped: flipped,
+                skipOverriddenPaws: true,
+                pass: .pawsOnly
+            )
+        case .overlay:
+            let status = InputEngine.shared.status
+            let needsAttention = status.needsAttention
+            CatRenderer.drawOverlayLayer(
+                in: ctx,
+                leftPhysics: leftPhysics,
+                rightPhysics: isDuo ? rightPhysics : nil,
+                duoSparks: duoEngine.duoSparks,
+                showPermissionPill: needsAttention,
+                permissionPillText: needsAttention ? status.permissionPillText : "",
+                skipFloatingKeycaps: true
+            )
+        }
+    }
+
+    private func bodyCadenceParams(
+        for p: CatPhysics,
+        isPartner: Bool,
+        canSplit: Bool,
+        now: CFTimeInterval,
+        isDuo: Bool
+    ) -> (minInterval: CFTimeInterval, threshold: CGFloat) {
+        let input = InputEngine.shared
+        let mouseMovingAnywhere = (now - input.lastMouseMoveTime) < 0.45
+        // Standard Mode: full 60 FPS for any cursor movement, hover, blink, yawn, petting, hat jiggle, or hunting
+        // (zero hover jump!). Only during pure keyboard typing (mouse stationary outside window) does the subtle
+        // 2-4px damped torso bob run at 30 FPS while paws + tail + GPU keycaps remain full 60 FPS.
+        if CatSettings.shared.highFrameRate {
+            if !canSplit
+                || mouseMovingAnywhere
+                || wasCursorInsideWindow
+                || p.isBlinking
+                || p.isYawning
+                || p.accessoryJigglePhase > 0.32
+                || p.petHeadIntensity > 0.02
+                || p.petBodyIntensity > 0.02
+                || p.huntIntensity.value > 0.02 {
+                return (0, 0.18)
+            }
+            let ownKeyRecent = isDuo ? (now - p.lastOwnKeyTime < 0.65) : (now - input.lastKeyActivityTime < 0.65)
+            if p.leftPawTyping || p.rightPawTyping || ownKeyRecent {
+                // GPU elastic bounce/tilt runs full 60 FPS; only heavy 2.5D key-look vector re-bake caps at 20 FPS!
+                return (1.0 / 20.0, 0.45)
+            }
+            return (1.0 / 12.0, 0.45)
+        }
+        // Eco Mode ("省电模式"): unified jump-free cinema cadence — 24 FPS for both cats on any cursor/typing/interaction, 12 FPS quiet idle.
+        if !canSplit
+            || mouseMovingAnywhere
+            || isBuddyFastActive(p, isPartner: isPartner, now: now, isDuo: isDuo) {
+            return (1.0 / 24.0, 0.28)
+        }
+        return (1.0 / 12.0, 0.42)
+    }
+
+    private func isBuddyFastActive(_ p: CatPhysics, isPartner: Bool, now: CFTimeInterval, isDuo: Bool) -> Bool {
+        if p.leftPawTyping || p.rightPawTyping { return true }
+        let input = InputEngine.shared
+        let ownKeyRecent = isDuo ? (now - p.lastOwnKeyTime < 0.65) : (now - input.lastKeyActivityTime < 0.65)
+        if ownKeyRecent { return true }
+        if !isPartner && (now - input.lastMouseClickTime < 0.65) { return true }
+        if !p.sparkles.isEmpty || !p.musicNotes.isEmpty || p.isSoloPlaying { return true }
+        if p.petHeadIntensity > 0.02 || p.petBodyIntensity > 0.02
+            || p.huntIntensity.value > 0.02 || p.scruffDrag.value > 0.02
+            || p.angerIntensity.value > 0.02 || p.dizzyIntensity.value > 0.02
+            || p.scruffDizzyIntensity.value > 0.02
+            || p.bellyUpBlend > 0.005 || p.downwardDogBlend > 0.005
+            || p.snackCheekPuff > 0.005 || p.blepAmount > 0.005
+            || p.duoGroomLickPhase > 0.005 || p.accessoryJigglePhase > 0.01
+            || p.isBlinking || p.isYawning
+            || abs(p.lieIntensity.value - p.lieIntensity.target) > 0.04
+            || p.musicHeadphoneIntensity.value > 0.02
+            || p.duoPawOverride.left != nil || p.duoPawOverride.right != nil {
+            return true
+        }
+        if (now - input.lastMouseMoveTime < 0.45) && (!isDuo || !isPartner || wasCursorInsideWindow) {
+            return true
+        }
+        return false
+    }
+
+    private func updateKeyGlowLayers(
+        physics: CatPhysics,
+        settings: CatSettings,
+        canvasSize: CGSize,
+        viewSize: CGSize,
+        backingScale: CGFloat,
+        flipped: Bool,
+        spacing: CGFloat,
+        isDuo: Bool
+    ) {
+        if physics.isMarqueeAnimating || physics.keyGlow.isEmpty {
+            if !keyGlowContainerLayer.isHidden {
+                keyGlowContainerLayer.isHidden = true
+            }
+            for layer in keyGlowPoolLayers {
+                if !layer.isHidden { layer.isHidden = true }
+                if layer.contents != nil { layer.contents = nil }
+            }
+            return
+        }
+
+        var activeKeys: [(PhysicalKey, CGFloat)] = []
+        activeKeys.reserveCapacity(physics.keyGlow.count)
+        for (k, g) in physics.keyGlow where g > 0.01 {
+            activeKeys.append((k, g))
+        }
+        if activeKeys.isEmpty {
+            if !keyGlowContainerLayer.isHidden {
+                keyGlowContainerLayer.isHidden = true
+            }
+            for layer in keyGlowPoolLayers {
+                if !layer.isHidden { layer.isHidden = true }
+                if layer.contents != nil { layer.contents = nil }
+            }
+            return
+        }
+
+        if keyGlowContainerLayer.isHidden {
+            keyGlowContainerLayer.isHidden = false
+        }
+        if keyGlowContainerLayer.frame != bounds {
+            keyGlowContainerLayer.frame = bounds
+        }
+
+        while keyGlowPoolLayers.count < activeKeys.count {
+            let sub = Self.makeSublayer(initiallyHidden: true)
+            keyGlowContainerLayer.addSublayer(sub)
+            keyGlowPoolLayers.append(sub)
+        }
+
+        let viewScaleX = viewSize.width / canvasSize.width
+        let viewScaleY = viewSize.height / canvasSize.height
+        let rasterScale = max(viewScaleX, viewScaleY) * backingScale
+        let kbOffsetX: CGFloat = isDuo ? (4.0 + spacing * 0.5) : 0.0
+
+        for (idx, entry) in activeKeys.enumerated() {
+            let layer = keyGlowPoolLayers[idx]
+            guard let sprite = CatRenderer.cachedKeyGlowSprite(
+                for: entry.0,
+                theme: settings.keyboardTheme,
+                eyeTheme: settings.eyeTheme,
+                showLegends: settings.showKeyLegends,
+                flipped: flipped,
+                rasterScale: rasterScale
+            ) else {
+                if !layer.isHidden { layer.isHidden = true }
+                continue
+            }
+
+            let rawMinX = sprite.localRect.minX + kbOffsetX
+            let rawMaxX = sprite.localRect.maxX + kbOffsetX
+            let canvasX = flipped ? (canvasSize.width - rawMaxX) : rawMinX
+            let targetFrame = CGRect(
+                x: canvasX * viewScaleX,
+                y: sprite.localRect.minY * viewScaleY,
+                width: sprite.localRect.width * viewScaleX,
+                height: sprite.localRect.height * viewScaleY
+            )
+            if layer.isHidden { layer.isHidden = false }
+            if layer.frame != targetFrame { layer.frame = targetFrame }
+            layer.contents = sprite.image
+            layer.contentsScale = rasterScale
+            layer.opacity = Float(min(1.0, max(0.0, entry.1)))
+        }
+
+        if keyGlowPoolLayers.count > activeKeys.count {
+            for idx in activeKeys.count..<keyGlowPoolLayers.count {
+                let layer = keyGlowPoolLayers[idx]
+                if !layer.isHidden { layer.isHidden = true }
+                if layer.contents != nil { layer.contents = nil }
+            }
+        }
+    }
+
+    private func updateFloatingKeycapLayers(
+        badges: [FloatingKeycap],
+        canvasSize: CGSize,
+        viewSize: CGSize,
+        backingScale: CGFloat,
+        flipped: Bool,
+        spacing: CGFloat,
+        isDuo: Bool
+    ) {
+        if badges.isEmpty {
+            if !keycapContainerLayer.isHidden {
+                keycapContainerLayer.isHidden = true
+            }
+            for layer in keycapPoolLayers {
+                if !layer.isHidden { layer.isHidden = true }
+                if layer.contents != nil { layer.contents = nil }
+            }
+            return
+        }
+
+        if keycapContainerLayer.isHidden {
+            keycapContainerLayer.isHidden = false
+        }
+        if keycapContainerLayer.frame != bounds {
+            keycapContainerLayer.frame = bounds
+        }
+
+        while keycapPoolLayers.count < badges.count {
+            let sub = Self.makeSublayer(initiallyHidden: true)
+            sub.anchorPoint = CGPoint(x: 0.5, y: 0.5)
+            keycapContainerLayer.addSublayer(sub)
+            keycapPoolLayers.append(sub)
+        }
+
+        let viewScaleX = viewSize.width / canvasSize.width
+        let viewScaleY = viewSize.height / canvasSize.height
+        let rasterScale = max(viewScaleX, viewScaleY) * backingScale
+        let kbOffsetX: CGFloat = isDuo ? (4.0 + spacing * 0.5) : 0.0
+
+        for (idx, badge) in badges.enumerated() {
+            let layer = keycapPoolLayers[idx]
+            guard let sprite = CatRenderer.cachedFloatingKeycapSprite(label: badge.label, rasterScale: rasterScale) else {
+                if !layer.isHidden { layer.isHidden = true }
+                continue
+            }
+
+            let progress = badge.age / badge.lifetime
+            let scale: CGFloat
+            if badge.age < 0.09 {
+                let t = badge.age / 0.09
+                scale = 0.72 + 0.38 * sin(t * .pi * 0.65)
+            } else if badge.age < 0.18 {
+                let t = (badge.age - 0.09) / 0.09
+                scale = 1.10 - 0.10 * t
+            } else {
+                scale = 1.0
+            }
+            let alpha: Float = Float(progress < 0.62 ? 1.0 : max(0, 1.0 - (progress - 0.62) / 0.38))
+
+            let rawCanvasX = badge.position.x + kbOffsetX
+            let canvasX = flipped ? (canvasSize.width - rawCanvasX) : rawCanvasX
+            let canvasY = badge.position.y
+            let angle = flipped ? -badge.rotation : badge.rotation
+
+            let targetBounds = CGRect(
+                origin: .zero,
+                size: CGSize(width: sprite.size.width * viewScaleX, height: sprite.size.height * viewScaleY)
+            )
+            let targetPos = CGPoint(x: canvasX * viewScaleX, y: canvasY * viewScaleY)
+            if layer.isHidden { layer.isHidden = false }
+            if layer.bounds != targetBounds { layer.bounds = targetBounds }
+            if layer.position != targetPos { layer.position = targetPos }
+            layer.contents = sprite.image
+            layer.contentsScale = rasterScale
+            layer.opacity = alpha
+            layer.transform = CATransform3DScale(CATransform3DMakeRotation(angle, 0, 0, 1), scale, scale, 1)
+        }
+
+        if keycapPoolLayers.count > badges.count {
+            for idx in badges.count..<keycapPoolLayers.count {
+                let layer = keycapPoolLayers[idx]
+                if !layer.isHidden { layer.isHidden = true }
+                if layer.contents != nil { layer.contents = nil }
+            }
+        }
     }
 
     override func viewDidMoveToWindow() {
@@ -700,221 +1637,561 @@ final class CatCanvasView: NSView {
         let backingScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
         let fullPW = max(1, Int(round(bounds.width * backingScale)))
         let fullPH = max(1, Int(round(bounds.height * backingScale)))
-        let colorSpace = window?.colorSpace?.cgColorSpace
-            ?? NSScreen.main?.colorSpace?.cgColorSpace
-            ?? Self.fallbackColorSpace
+        let colorSpace = Self.srgbColorSpace
         return (backingScale, fullPW, fullPH, colorSpace, colorSpace.name)
     }
 
-    override func updateLayer() {
-        guard let rootLayer = self.layer else { return }
-        let settings = CatSettings.shared
-        let isDuo = settings.duoMode
-        let duoSpacing = settings.duoSpacing
-        let spacing = duoSpacing.points
-        let canvasWidth = isDuo ? (368.0 + spacing) : CatPhysics.soloCanvasSize.width
-        let canvasSize = isDuo ? CGSize(width: canvasWidth, height: 320.0) : CatPhysics.soloCanvasSize
-        guard canvasSize.width > 0, canvasSize.height > 0, bounds.width > 0, bounds.height > 0 else { return }
+    private func buddySlotAppearance(for slot: BuddyLayerSlot, settings: CatSettings) -> (
+        physics: CatPhysics,
+        coat: CatCoatTheme,
+        eyeTheme: EyeColorTheme,
+        hat: CatHat,
+        accessory: CatAccessory,
+        canSplit: Bool
+    ) {
+        let physics = slot.isRightBuddy ? duoEngine.rightPhysics : duoEngine.leftPhysics
+        let coat = slot.isRightBuddy ? settings.partnerCoatTheme : settings.coatTheme
+        let eyeTheme = slot.isRightBuddy ? settings.partnerEyeTheme : settings.eyeTheme
+        let hat = slot.isRightBuddy ? settings.partnerHat : settings.hat
+        let accessory = slot.isRightBuddy ? settings.partnerAccessory : settings.accessory
+        let canSplit = CatRenderer.canSplitBuddyBodyAndPaws(physics: physics, coat: coat)
+        return (physics, coat, eyeTheme, hat, accessory, canSplit)
+    }
 
-        let metrics = currentRenderContextMetrics()
-        let backingScale = metrics.backingScale
-        let fullPW = metrics.fullPW
-        let fullPH = metrics.fullPH
-        let colorSpace = metrics.colorSpace
-        let csName = metrics.csName
-
-        let status = InputEngine.shared.status
-        let flipped = settings.flipHorizontal
-        let viewSize = bounds.size
-        let leftPhysics = duoEngine.leftPhysics
-        let rightPhysics = duoEngine.rightPhysics
-        if leftPhysics.assignedHat != settings.hat {
-            leftPhysics.assignedHat = settings.hat
-        }
-        if leftPhysics.assignedAccessory != settings.accessory {
-            leftPhysics.assignedAccessory = settings.accessory
-        }
-        if rightPhysics.assignedHat != settings.partnerHat {
-            rightPhysics.assignedHat = settings.partnerHat
-        }
-        if rightPhysics.assignedAccessory != settings.partnerAccessory {
-            rightPhysics.assignedAccessory = settings.partnerAccessory
-        }
-        let leftDuoX: CGFloat = 4.0
-        let rightDuoX: CGFloat = 4.0 + spacing
-
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-
-        ensureSublayersInstalled(in: rootLayer)
-        if rootLayer.contentsScale != backingScale {
-            rootLayer.contentsScale = backingScale
-        }
-
-        let fullCanvasRect = CGRect(origin: .zero, size: canvasSize)
-        let fullGeo = SublayerSliceGeometry.compute(
-            subRect: fullCanvasRect,
-            canvasSize: canvasSize,
-            fullPW: fullPW,
-            fullPH: fullPH,
-            backingScale: backingScale
+    private func buddySlotGeometries(
+        for slot: BuddyLayerSlot,
+        physics: CatPhysics,
+        canSplit: Bool,
+        ctx: BuddySlotFrameContext
+    ) -> (tail: SublayerSliceGeometry, body: SublayerSliceGeometry, paws: SublayerSliceGeometry) {
+        let tailGeo = SublayerSliceGeometry.compute(
+            subRect: Self.buddyTailSubRect(
+                isDuo: ctx.isDuo,
+                spacing: ctx.spacing,
+                isRightBuddy: slot.isRightBuddy,
+                mirrorTail: physics.mirrorTail,
+                flipped: ctx.flipped
+            ),
+            canvasSize: ctx.canvasSize,
+            fullPW: ctx.fullPW,
+            fullPH: ctx.fullPH,
+            backingScale: ctx.backingScale
         )
-
-        // 1. Desk Sublayer (Mouse + Keyboard) — 0 redraws/sec during idle, music vibing, solo play, or duo snuggle!
-        if deskLayer.contentsScale != backingScale { deskLayer.contentsScale = backingScale }
-        if deskLayer.frame != fullGeo.frame { deskLayer.frame = fullGeo.frame }
-        let deskPose = DeskPose(
-            physics: leftPhysics,
-            settings: settings,
-            size: viewSize,
-            pixelSize: (fullGeo.pixelWidth, fullGeo.pixelHeight),
-            colorSpaceName: csName
+        let bodyGeo = SublayerSliceGeometry.compute(
+            subRect: Self.buddyBodySubRect(
+                isDuo: ctx.isDuo,
+                spacing: ctx.spacing,
+                isRightBuddy: slot.isRightBuddy,
+                flipped: ctx.flipped,
+                canSplit: canSplit
+            ),
+            canvasSize: ctx.canvasSize,
+            fullPW: ctx.fullPW,
+            fullPH: ctx.fullPH,
+            backingScale: ctx.backingScale
         )
-        if lastDeskPose == nil || deskPose.visiblyDiffers(from: lastDeskPose!) || deskLayer.contents == nil {
-            deskLayer.contents = deskBitmapPool.drawImage(geometry: fullGeo, colorSpace: colorSpace) { ctx in
-                CatRenderer.drawDeskLayer(
-                    in: ctx,
-                    physics: leftPhysics,
-                    isDuo: isDuo,
-                    flipped: flipped
-                )
-            }
-            lastDeskPose = deskPose
+        let pawsGeo = SublayerSliceGeometry.compute(
+            subRect: Self.buddyPawsSubRect(
+                isDuo: ctx.isDuo,
+                spacing: ctx.spacing,
+                isRightBuddy: slot.isRightBuddy,
+                flipped: ctx.flipped
+            ),
+            canvasSize: ctx.canvasSize,
+            fullPW: ctx.fullPW,
+            fullPH: ctx.fullPH,
+            backingScale: ctx.backingScale
+        )
+        return (tailGeo, bodyGeo, pawsGeo)
+    }
+
+    private func stretchBuddySlot(_ slot: BuddyLayerSlot, ctx: BuddySlotFrameContext) {
+        let app = buddySlotAppearance(for: slot, settings: ctx.settings)
+        let geos = buddySlotGeometries(for: slot, physics: app.physics, canSplit: app.canSplit, ctx: ctx)
+        if !slot.tailLayer.isHidden && slot.tailLayer.frame != geos.tail.frame {
+            slot.tailLayer.frame = geos.tail.frame
         }
-
-        // 2. Left Buddy Sublayer — tight sub-rect in Duo Mode, only redraws when leftPhysics pose changes!
-        let leftSubRect = Self.buddyCanvasSubRect(isDuo: isDuo, spacing: spacing, isRightBuddy: false, flipped: flipped)
-        let leftGeo = SublayerSliceGeometry.compute(
-            subRect: leftSubRect,
-            canvasSize: canvasSize,
-            fullPW: fullPW,
-            fullPH: fullPH,
-            backingScale: backingScale
-        )
-        if leftBuddyLayer.contentsScale != backingScale { leftBuddyLayer.contentsScale = backingScale }
-        if leftBuddyLayer.frame != leftGeo.frame { leftBuddyLayer.frame = leftGeo.frame }
-        let leftPose = BuddyPose(
-            physics: leftPhysics,
-            coat: settings.coatTheme,
-            eyeTheme: settings.eyeTheme,
-            hat: settings.hat,
-            accessory: settings.accessory,
-            duoMode: isDuo,
-            duoSpacing: duoSpacing,
-            isRightBuddy: false,
-            flipped: flipped,
-            christmasActive: settings.effectiveChristmasActive,
-            christmasInteractions: settings.christmasInteractions,
-            size: viewSize,
-            pixelSize: (leftGeo.pixelWidth, leftGeo.pixelHeight),
-            colorSpaceName: csName
-        )
-        if lastLeftBuddyPose == nil || leftPose.visiblyDiffers(from: lastLeftBuddyPose!) || leftBuddyLayer.contents == nil {
-            leftBuddyLayer.contents = leftBuddyBitmapPool.drawImage(geometry: leftGeo, colorSpace: colorSpace) { ctx in
-                CatRenderer.drawBuddyLayer(
-                    in: ctx,
-                    physics: leftPhysics,
-                    coat: settings.coatTheme,
-                    eyeTheme: settings.eyeTheme,
-                    xOffset: isDuo ? leftDuoX : 0.0,
-                    canvasWidth: canvasWidth,
-                    flipped: flipped,
-                    skipOverriddenPaws: isDuo
-                )
-            }
-            lastLeftBuddyPose = leftPose
+        if slot.isRightBuddy && slot.bodyLayer.isHidden {
+            slot.bodyLayer.isHidden = false
         }
+        positionLayer(slot.bodyLayer, with: geos.body.frame, transform: CATransform3DIdentity)
+        if !slot.pawsLayer.isHidden && slot.pawsLayer.frame != geos.paws.frame {
+            slot.pawsLayer.frame = geos.paws.frame
+        }
+    }
 
-        // 3. Right Buddy Sublayer — hidden with nil contents in Solo Mode; independent dirty check in Duo Mode!
-        if !isDuo {
-            if !rightBuddyLayer.isHidden { rightBuddyLayer.isHidden = true }
-            if rightBuddyLayer.contents != nil { rightBuddyLayer.contents = nil }
-            lastRightBuddyPose = nil
-            rightBuddyBitmapPool.releaseBuffers()
+    private func updateBuddySlot(_ slot: BuddyLayerSlot, ctx: BuddySlotFrameContext) -> Bool {
+        let app = buddySlotAppearance(for: slot, settings: ctx.settings)
+        let geos = buddySlotGeometries(for: slot, physics: app.physics, canSplit: app.canSplit, ctx: ctx)
+        var didRasterizeHeavy = false
+
+        // a. Fast Tail Sublayer (uncapped 30-60 FPS, ~0.04ms, behind body!)
+        if !app.canSplit {
+            slot.hideAndReleaseTail()
         } else {
-            let rightSubRect = Self.buddyCanvasSubRect(isDuo: true, spacing: spacing, isRightBuddy: true, flipped: flipped)
-            let rightGeo = SublayerSliceGeometry.compute(
-                subRect: rightSubRect,
+            if slot.tailLayer.isHidden { slot.tailLayer.isHidden = false }
+            if slot.tailLayer.contentsScale != ctx.backingScale { slot.tailLayer.contentsScale = ctx.backingScale }
+            if slot.tailLayer.frame != geos.tail.frame { slot.tailLayer.frame = geos.tail.frame }
+            let tailPose = BuddyTailPose(
+                physics: app.physics,
+                coat: app.coat,
+                duoMode: ctx.isDuo,
+                duoSpacing: ctx.duoSpacing,
+                isRightBuddy: slot.isRightBuddy,
+                flipped: ctx.flipped,
+                size: ctx.viewSize,
+                pixelSize: (geos.tail.pixelWidth, geos.tail.pixelHeight),
+                colorSpaceName: ctx.colorSpaceName
+            )
+            if slot.lastTailPose == nil || !slot.hasTailBacking || tailPose.visiblyDiffers(from: slot.lastTailPose!) {
+                slot.tailDelegate?.geometry = geos.tail
+                slot.tailDelegate?.backingScale = ctx.backingScale
+                slot.tailLayer.setNeedsDisplay()
+                slot.hasTailBacking = true
+                slot.lastTailPose = tailPose
+            }
+        }
+
+        // b. Body Sublayer (tight 196x248pt body-only rect; GPU elastic bounce during pure typing & idle breathing!)
+        if slot.bodyLayer.isHidden { slot.bodyLayer.isHidden = false }
+        if slot.bodyLayer.contentsScale != ctx.backingScale { slot.bodyLayer.contentsScale = ctx.backingScale }
+        let viewScaleX = ctx.viewSize.width / ctx.canvasSize.width
+        let viewScaleY = ctx.viewSize.height / ctx.canvasSize.height
+        let bodyPose = BuddyBodyPose(
+            physics: app.physics,
+            coat: app.coat,
+            eyeTheme: app.eyeTheme,
+            hat: app.hat,
+            accessory: app.accessory,
+            duoMode: ctx.isDuo,
+            duoSpacing: ctx.duoSpacing,
+            isRightBuddy: slot.isRightBuddy,
+            isSplitMode: app.canSplit,
+            flipped: ctx.flipped,
+            christmasActive: ctx.settings.effectiveChristmasActive,
+            christmasInteractions: ctx.settings.christmasInteractions,
+            size: ctx.viewSize,
+            pixelSize: (geos.body.pixelWidth, geos.body.pixelHeight),
+            colorSpaceName: ctx.colorSpaceName
+        )
+        let mustRedraw = slot.lastBodyPose == nil
+            || !slot.hasBodyBacking
+            || bodyPose.staticState != slot.lastBodyPose!.staticState
+            || bodyPose.hasEffects
+            || slot.lastBodyPose!.hasEffects
+        let allowElastic = canUseGPUElasticBody(for: app.physics, canSplit: app.canSplit, now: ctx.now)
+        let cadence = bodyCadenceParams(
+            for: app.physics,
+            isPartner: slot.isRightBuddy,
+            canSplit: app.canSplit,
+            now: ctx.now,
+            isDuo: ctx.isDuo
+        )
+        let exitingElastic = !allowElastic && !CATransform3DIsIdentity(slot.bodyLayer.transform)
+        let shouldRedraw: Bool
+        if mustRedraw {
+            shouldRedraw = true
+        } else if allowElastic {
+            shouldRedraw = (ctx.now - slot.lastBodyRenderTime >= cadence.minInterval)
+                && bodyPose.requiresVectorRedraw(from: slot.lastBodyPose!, pixelThreshold: cadence.threshold)
+        } else if exitingElastic, let baked = slot.lastBodyPose {
+            shouldRedraw = bodyPose.visiblyDiffers(from: baked, pixelThreshold: cadence.threshold)
+                || bodyPose.elasticDiffers(from: baked)
+        } else if ctx.now - slot.lastBodyRenderTime >= cadence.minInterval {
+            shouldRedraw = bodyPose.visiblyDiffers(from: slot.lastBodyPose!, pixelThreshold: cadence.threshold)
+        } else {
+            shouldRedraw = false
+        }
+        if shouldRedraw {
+            positionLayer(slot.bodyLayer, with: geos.body.frame, transform: CATransform3DIdentity)
+            slot.bodyDelegate?.geometry = geos.body
+            slot.bodyDelegate?.backingScale = ctx.backingScale
+            slot.bodyLayer.setNeedsDisplay()
+            slot.hasBodyBacking = true
+            slot.lastBodyPose = bodyPose
+            slot.lastBodyDisplayPose = bodyPose
+            slot.lastBodyRenderTime = ctx.now
+            didRasterizeHeavy = true
+        } else if allowElastic, let baked = slot.lastBodyPose {
+            let t = bodyPose.gpuElasticTransform(
+                from: baked,
+                viewScaleX: viewScaleX,
+                viewScaleY: viewScaleY,
+                flipped: ctx.flipped
+            )
+            positionLayer(slot.bodyLayer, with: geos.body.frame, transform: t)
+            slot.lastBodyDisplayPose = bodyPose
+        } else {
+            positionLayer(slot.bodyLayer, with: geos.body.frame, transform: CATransform3DIdentity)
+            slot.lastBodyDisplayPose = slot.lastBodyPose
+        }
+
+        // c. Fast Paws Sublayer (uncapped 30-60 FPS, ~0.2ms, tight lower rect!)
+        if !app.canSplit {
+            slot.hideAndReleasePaws()
+        } else {
+            if slot.pawsLayer.isHidden { slot.pawsLayer.isHidden = false }
+            if slot.pawsLayer.contentsScale != ctx.backingScale { slot.pawsLayer.contentsScale = ctx.backingScale }
+            if slot.pawsLayer.frame != geos.paws.frame { slot.pawsLayer.frame = geos.paws.frame }
+            let pawsPose = BuddyPawsPose(
+                physics: app.physics,
+                coat: app.coat,
+                duoMode: ctx.isDuo,
+                duoSpacing: ctx.duoSpacing,
+                isRightBuddy: slot.isRightBuddy,
+                flipped: ctx.flipped,
+                size: ctx.viewSize,
+                pixelSize: (geos.paws.pixelWidth, geos.paws.pixelHeight),
+                colorSpaceName: ctx.colorSpaceName
+            )
+            if slot.lastPawsPose == nil || !slot.hasPawsBacking || pawsPose.visiblyDiffers(from: slot.lastPawsPose!) {
+                slot.pawsDelegate?.geometry = geos.paws
+                slot.pawsDelegate?.backingScale = ctx.backingScale
+                slot.pawsLayer.setNeedsDisplay()
+                slot.hasPawsBacking = true
+                slot.lastPawsPose = pawsPose
+            }
+        }
+
+        return didRasterizeHeavy
+    }
+
+    private func buddySlotNeedsDisplay(_ slot: BuddyLayerSlot, ctx: BuddySlotFrameContext) -> Bool {
+        if slot.bodyLayer.isHidden || !slot.hasBodyBacking { return true }
+        guard let prevBody = slot.lastBodyPose else { return true }
+        let app = buddySlotAppearance(for: slot, settings: ctx.settings)
+        let bodyGeo = SublayerSliceGeometry.compute(
+            subRect: Self.buddyBodySubRect(
+                isDuo: ctx.isDuo,
+                spacing: ctx.spacing,
+                isRightBuddy: slot.isRightBuddy,
+                flipped: ctx.flipped,
+                canSplit: app.canSplit
+            ),
+            canvasSize: ctx.canvasSize,
+            fullPW: ctx.fullPW,
+            fullPH: ctx.fullPH,
+            backingScale: ctx.backingScale
+        )
+        let curBody = BuddyBodyPose(
+            physics: app.physics,
+            coat: app.coat,
+            eyeTheme: app.eyeTheme,
+            hat: app.hat,
+            accessory: app.accessory,
+            duoMode: ctx.isDuo,
+            duoSpacing: ctx.duoSpacing,
+            isRightBuddy: slot.isRightBuddy,
+            isSplitMode: app.canSplit,
+            flipped: ctx.flipped,
+            christmasActive: ctx.settings.effectiveChristmasActive,
+            christmasInteractions: ctx.settings.christmasInteractions,
+            size: ctx.viewSize,
+            pixelSize: (bodyGeo.pixelWidth, bodyGeo.pixelHeight),
+            colorSpaceName: ctx.colorSpaceName
+        )
+        if curBody.staticState != prevBody.staticState || curBody.hasEffects || prevBody.hasEffects {
+            return true
+        }
+        let allowElastic = canUseGPUElasticBody(for: app.physics, canSplit: app.canSplit, now: ctx.now)
+        let cadence = bodyCadenceParams(
+            for: app.physics,
+            isPartner: slot.isRightBuddy,
+            canSplit: app.canSplit,
+            now: ctx.now,
+            isDuo: ctx.isDuo
+        )
+        if allowElastic {
+            if (ctx.now - slot.lastBodyRenderTime >= cadence.minInterval)
+                && curBody.requiresVectorRedraw(from: prevBody, pixelThreshold: cadence.threshold) {
+                return true
+            }
+            if curBody.elasticDiffers(from: slot.lastBodyDisplayPose ?? prevBody) { return true }
+        } else {
+            if !CATransform3DIsIdentity(slot.bodyLayer.transform) { return true }
+            if ctx.now - slot.lastBodyRenderTime >= cadence.minInterval {
+                if curBody.visiblyDiffers(from: prevBody, pixelThreshold: cadence.threshold) { return true }
+            }
+        }
+
+        if app.canSplit {
+            if slot.tailLayer.isHidden || !slot.hasTailBacking { return true }
+            let tailGeo = SublayerSliceGeometry.compute(
+                subRect: Self.buddyTailSubRect(
+                    isDuo: ctx.isDuo,
+                    spacing: ctx.spacing,
+                    isRightBuddy: slot.isRightBuddy,
+                    mirrorTail: app.physics.mirrorTail,
+                    flipped: ctx.flipped
+                ),
+                canvasSize: ctx.canvasSize,
+                fullPW: ctx.fullPW,
+                fullPH: ctx.fullPH,
+                backingScale: ctx.backingScale
+            )
+            guard let prevTail = slot.lastTailPose else { return true }
+            let curTail = BuddyTailPose(
+                physics: app.physics,
+                coat: app.coat,
+                duoMode: ctx.isDuo,
+                duoSpacing: ctx.duoSpacing,
+                isRightBuddy: slot.isRightBuddy,
+                flipped: ctx.flipped,
+                size: ctx.viewSize,
+                pixelSize: (tailGeo.pixelWidth, tailGeo.pixelHeight),
+                colorSpaceName: ctx.colorSpaceName
+            )
+            if curTail.visiblyDiffers(from: prevTail) { return true }
+
+            if slot.pawsLayer.isHidden || !slot.hasPawsBacking { return true }
+            let pawsGeo = SublayerSliceGeometry.compute(
+                subRect: Self.buddyPawsSubRect(
+                    isDuo: ctx.isDuo,
+                    spacing: ctx.spacing,
+                    isRightBuddy: slot.isRightBuddy,
+                    flipped: ctx.flipped
+                ),
+                canvasSize: ctx.canvasSize,
+                fullPW: ctx.fullPW,
+                fullPH: ctx.fullPH,
+                backingScale: ctx.backingScale
+            )
+            guard let prevPaws = slot.lastPawsPose else { return true }
+            let curPaws = BuddyPawsPose(
+                physics: app.physics,
+                coat: app.coat,
+                duoMode: ctx.isDuo,
+                duoSpacing: ctx.duoSpacing,
+                isRightBuddy: slot.isRightBuddy,
+                flipped: ctx.flipped,
+                size: ctx.viewSize,
+                pixelSize: (pawsGeo.pixelWidth, pawsGeo.pixelHeight),
+                colorSpaceName: ctx.colorSpaceName
+            )
+            if curPaws.visiblyDiffers(from: prevPaws) { return true }
+        } else if !slot.tailLayer.isHidden || !slot.pawsLayer.isHidden {
+            return true
+        }
+
+        return false
+    }
+
+    override func updateLayer() {
+        autoreleasepool {
+            guard let rootLayer = self.layer else { return }
+            let settings = CatSettings.shared
+            let isDuo = settings.duoMode
+            let duoSpacing = settings.duoSpacing
+            let spacing = duoSpacing.points
+            let canvasWidth = isDuo ? (368.0 + spacing) : CatPhysics.soloCanvasSize.width
+            let canvasSize = isDuo ? CGSize(width: canvasWidth, height: 320.0) : CatPhysics.soloCanvasSize
+            guard canvasSize.width > 0, canvasSize.height > 0, bounds.width > 0, bounds.height > 0 else { return }
+
+            let metrics = currentRenderContextMetrics()
+            let backingScale = metrics.backingScale
+            let fullPW = metrics.fullPW
+            let fullPH = metrics.fullPH
+            let csName = metrics.csName
+
+            let now = CACurrentMediaTime()
+            let status = InputEngine.shared.status
+            let flipped = settings.flipHorizontal
+            let viewSize = bounds.size
+            let leftPhysics = duoEngine.leftPhysics
+            let rightPhysics = duoEngine.rightPhysics
+            if leftPhysics.assignedHat != settings.hat {
+                leftPhysics.assignedHat = settings.hat
+            }
+            if leftPhysics.assignedAccessory != settings.accessory {
+                leftPhysics.assignedAccessory = settings.accessory
+            }
+            if rightPhysics.assignedHat != settings.partnerHat {
+                rightPhysics.assignedHat = settings.partnerHat
+            }
+            if rightPhysics.assignedAccessory != settings.partnerAccessory {
+                rightPhysics.assignedAccessory = settings.partnerAccessory
+            }
+
+            let frameCtx = BuddySlotFrameContext(
+                settings: settings,
+                isDuo: isDuo,
+                duoSpacing: duoSpacing,
+                spacing: spacing,
+                canvasSize: canvasSize,
+                viewSize: viewSize,
+                backingScale: backingScale,
+                fullPW: fullPW,
+                fullPH: fullPH,
+                colorSpaceName: csName,
+                flipped: flipped,
+                now: now
+            )
+
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+
+            ensureSublayersInstalled(in: rootLayer)
+            if rootLayer.contentsScale != backingScale {
+                rootLayer.contentsScale = backingScale
+            }
+
+            let fullCanvasRect = CGRect(origin: .zero, size: canvasSize)
+            let fullGeo = SublayerSliceGeometry.compute(
+                subRect: fullCanvasRect,
                 canvasSize: canvasSize,
                 fullPW: fullPW,
                 fullPH: fullPH,
                 backingScale: backingScale
             )
-            if rightBuddyLayer.isHidden { rightBuddyLayer.isHidden = false }
-            if rightBuddyLayer.contentsScale != backingScale { rightBuddyLayer.contentsScale = backingScale }
-            if rightBuddyLayer.frame != rightGeo.frame { rightBuddyLayer.frame = rightGeo.frame }
-            let rightPose = BuddyPose(
-                physics: rightPhysics,
-                coat: settings.partnerCoatTheme,
-                eyeTheme: settings.partnerEyeTheme,
-                hat: settings.partnerHat,
-                accessory: settings.partnerAccessory,
-                duoMode: true,
-                duoSpacing: duoSpacing,
-                isRightBuddy: true,
-                flipped: flipped,
-                christmasActive: settings.effectiveChristmasActive,
-                christmasInteractions: settings.christmasInteractions,
-                size: viewSize,
-                pixelSize: (rightGeo.pixelWidth, rightGeo.pixelHeight),
-                colorSpaceName: csName
+            let pointerGeo = SublayerSliceGeometry.compute(
+                subRect: Self.pointerCanvasSubRect(isDuo: isDuo, spacing: spacing, canvasSize: canvasSize, flipped: flipped),
+                canvasSize: canvasSize,
+                fullPW: fullPW,
+                fullPH: fullPH,
+                backingScale: backingScale
             )
-            if lastRightBuddyPose == nil || rightPose.visiblyDiffers(from: lastRightBuddyPose!) || rightBuddyLayer.contents == nil {
-                rightBuddyLayer.contents = rightBuddyBitmapPool.drawImage(geometry: rightGeo, colorSpace: colorSpace) { ctx in
-                    CatRenderer.drawBuddyLayer(
-                        in: ctx,
-                        physics: rightPhysics,
-                        coat: settings.partnerCoatTheme,
-                        eyeTheme: settings.partnerEyeTheme,
-                        xOffset: rightDuoX,
-                        canvasWidth: canvasWidth,
-                        flipped: flipped,
-                        skipOverriddenPaws: true
-                    )
-                }
-                lastRightBuddyPose = rightPose
-            }
-        }
+            let hasTallDeskProps = (settings.effectiveChristmasActive && settings.christmasDeskDecor)
+                || NightCompanionRenderer.isVisible(settings: settings)
+            let deskGeo = SublayerSliceGeometry.compute(
+                subRect: Self.deskCanvasSubRect(canvasSize: canvasSize, hasTallProps: hasTallDeskProps),
+                canvasSize: canvasSize,
+                fullPW: fullPW,
+                fullPH: fullPH,
+                backingScale: backingScale
+            )
 
-        // 4. Overlay Sublayer — hidden with nil contents & ZERO bitmap allocation 98% of the time!
-        let hasOverlay = OverlayPose.hasOverlayContent(duoEngine: duoEngine, settings: settings, status: status)
-        if !hasOverlay {
-            if !overlayLayer.isHidden { overlayLayer.isHidden = true }
-            if overlayLayer.contents != nil { overlayLayer.contents = nil }
-            lastOverlayPose = nil
-            overlayBitmapPool.releaseIfMismatched(
-                pixelWidth: fullGeo.pixelWidth,
-                pixelHeight: fullGeo.pixelHeight,
-                colorSpaceName: csName
-            )
-        } else {
-            if overlayLayer.isHidden { overlayLayer.isHidden = false }
-            if overlayLayer.contentsScale != backingScale { overlayLayer.contentsScale = backingScale }
-            if overlayLayer.frame != fullGeo.frame { overlayLayer.frame = fullGeo.frame }
-            let overlayPose = OverlayPose(
-                duoEngine: duoEngine,
+            // Interactive corner-drag GPU stretch preview: avoid reallocating backing stores every drag pixel!
+            let canGPUStretchHeavyLayers = activeResizeCorner >= 0
+                && lastRasterizedViewSize.width > 0
+                && hasPointerBacking
+                && hasDeskBacking
+                && leftBuddySlot.hasBodyBacking
+                && (!isDuo || rightBuddySlot.hasBodyBacking)
+                && abs(viewSize.width / lastRasterizedViewSize.width - 1.0) < 0.22
+
+            if canGPUStretchHeavyLayers {
+                if pointerLayer.frame != pointerGeo.frame { pointerLayer.frame = pointerGeo.frame }
+                if deskLayer.frame != deskGeo.frame { deskLayer.frame = deskGeo.frame }
+                stretchBuddySlot(leftBuddySlot, ctx: frameCtx)
+                if isDuo {
+                    stretchBuddySlot(rightBuddySlot, ctx: frameCtx)
+                }
+            } else {
+                var rasterizedHeavy = false
+
+                // 0. Pointer Sublayer (tiny 96x86pt mouse/trackpad — moving mouse NEVER triggers keyboard redraw!)
+                if pointerLayer.contentsScale != backingScale { pointerLayer.contentsScale = backingScale }
+                if pointerLayer.frame != pointerGeo.frame { pointerLayer.frame = pointerGeo.frame }
+                let pointerPose = PointerPose(
+                    physics: leftPhysics,
+                    settings: settings,
+                    size: viewSize,
+                    pixelSize: (pointerGeo.pixelWidth, pointerGeo.pixelHeight),
+                    colorSpaceName: csName
+                )
+                if lastPointerPose == nil || !hasPointerBacking || pointerPose.visiblyDiffers(from: lastPointerPose!) {
+                    pointerDelegate.geometry = pointerGeo
+                    pointerDelegate.backingScale = backingScale
+                    pointerLayer.setNeedsDisplay()
+                    hasPointerBacking = true
+                    lastPointerPose = pointerPose
+                    rasterizedHeavy = true
+                }
+
+                // 1. Desk Sublayer (keyboard + festive/night props — instant keyDown/Up flash, 15 FPS glow fade!)
+                if deskLayer.contentsScale != backingScale { deskLayer.contentsScale = backingScale }
+                if deskLayer.frame != deskGeo.frame { deskLayer.frame = deskGeo.frame }
+                let deskPose = DeskPose(
+                    duoEngine: duoEngine,
+                    settings: settings,
+                    size: viewSize,
+                    pixelSize: (deskGeo.pixelWidth, deskGeo.pixelHeight),
+                    colorSpaceName: csName
+                )
+                let glowInterval: CFTimeInterval = settings.highFrameRate ? (1.0 / 30.0) : (1.0 / 15.0)
+                let allowGlowDecay = (now - lastDeskRenderTime >= glowInterval)
+                if lastDeskPose == nil || !hasDeskBacking || deskPose.visiblyDiffers(from: lastDeskPose!, allowGlowDecay: allowGlowDecay) {
+                    deskDelegate.geometry = deskGeo
+                    deskDelegate.backingScale = backingScale
+                    deskLayer.setNeedsDisplay()
+                    hasDeskBacking = true
+                    lastDeskPose = deskPose
+                    lastDeskRenderTime = now
+                    rasterizedHeavy = true
+                }
+
+                // 2. Left Buddy Tail + Body + Fast Paws Sublayers
+                if updateBuddySlot(leftBuddySlot, ctx: frameCtx) {
+                    rasterizedHeavy = true
+                }
+
+                // 3. Right Buddy Tail + Body + Fast Paws Sublayers — hidden with nil contents in Solo Mode!
+                if !isDuo {
+                    rightBuddySlot.hideAndReleaseAll()
+                } else if updateBuddySlot(rightBuddySlot, ctx: frameCtx) {
+                    rasterizedHeavy = true
+                }
+
+                if rasterizedHeavy {
+                    lastRasterizedViewSize = viewSize
+                }
+            }
+
+            // 3b. GPU-Composited Active Keycap Glow Sublayers (0% deskLayer CPU during typing!)
+            updateKeyGlowLayers(
+                physics: leftPhysics,
                 settings: settings,
-                status: status,
-                size: viewSize,
-                pixelSize: (fullGeo.pixelWidth, fullGeo.pixelHeight),
-                colorSpaceName: csName
+                canvasSize: canvasSize,
+                viewSize: viewSize,
+                backingScale: backingScale,
+                flipped: flipped,
+                spacing: spacing,
+                isDuo: isDuo
             )
-            if lastOverlayPose == nil || overlayPose.visiblyDiffers(from: lastOverlayPose!) || overlayLayer.contents == nil {
-                overlayLayer.contents = overlayBitmapPool.drawImage(geometry: fullGeo, colorSpace: colorSpace) { ctx in
-                    CatRenderer.drawOverlayLayer(
-                        in: ctx,
-                        leftPhysics: leftPhysics,
-                        rightPhysics: isDuo ? rightPhysics : nil,
-                        duoSparks: duoEngine.duoSparks,
-                        showPermissionPill: status.needsAttention,
-                        permissionPillText: status.permissionPillText
-                    )
-                }
-                lastOverlayPose = overlayPose
-            }
-        }
 
-        CATransaction.commit()
+            // 4. GPU-Composited Floating Keycap Sublayers (0% CPU rasterization, 0 full-canvas overlay allocations!)
+            updateFloatingKeycapLayers(
+                badges: leftPhysics.floatingKeycaps,
+                canvasSize: canvasSize,
+                viewSize: viewSize,
+                backingScale: backingScale,
+                flipped: flipped,
+                spacing: spacing,
+                isDuo: isDuo
+            )
+
+            // 5. Overlay Sublayer — hidden with nil contents & ZERO backing store 99%+ of the time (including during typing!)
+            let hasOverlay = OverlayPose.hasOverlayContent(duoEngine: duoEngine, settings: settings, status: status)
+            if !hasOverlay {
+                if !overlayLayer.isHidden { overlayLayer.isHidden = true }
+                if hasOverlayBacking || overlayLayer.contents != nil {
+                    overlayLayer.contents = nil
+                    hasOverlayBacking = false
+                }
+                lastOverlayPose = nil
+            } else {
+                if overlayLayer.isHidden { overlayLayer.isHidden = false }
+                if overlayLayer.contentsScale != backingScale { overlayLayer.contentsScale = backingScale }
+                if overlayLayer.frame != fullGeo.frame { overlayLayer.frame = fullGeo.frame }
+                let overlayPose = OverlayPose(
+                    duoEngine: duoEngine,
+                    settings: settings,
+                    status: status,
+                    size: viewSize,
+                    pixelSize: (fullGeo.pixelWidth, fullGeo.pixelHeight),
+                    colorSpaceName: csName
+                )
+                if lastOverlayPose == nil || !hasOverlayBacking || overlayPose.visiblyDiffers(from: lastOverlayPose!) {
+                    overlayDelegate.geometry = fullGeo
+                    overlayDelegate.backingScale = backingScale
+                    overlayLayer.setNeedsDisplay()
+                    hasOverlayBacking = true
+                    lastOverlayPose = overlayPose
+                }
+            }
+
+            CATransaction.commit()
+        }
     }
 
     func poseNeedsDisplay() -> Bool {
@@ -926,17 +2203,39 @@ final class CatCanvasView: NSView {
         let canvasSize = isDuo ? CGSize(width: canvasWidth, height: 320.0) : CatPhysics.soloCanvasSize
         guard canvasSize.width > 0, canvasSize.height > 0, bounds.width > 0, bounds.height > 0 else { return false }
 
+        let leftPhysics = duoEngine.leftPhysics
+        if !leftPhysics.floatingKeycaps.isEmpty || !keycapContainerLayer.isHidden {
+            return true
+        }
+        if !leftPhysics.isMarqueeAnimating && (!leftPhysics.keyGlow.isEmpty || !keyGlowContainerLayer.isHidden) {
+            return true
+        }
+
         let metrics = currentRenderContextMetrics()
         let fullPW = metrics.fullPW
         let fullPH = metrics.fullPH
         let backingScale = metrics.backingScale
         let csName = metrics.csName
 
+        let now = CACurrentMediaTime()
         let status = InputEngine.shared.status
         let flipped = settings.flipHorizontal
         let viewSize = bounds.size
-        let leftPhysics = duoEngine.leftPhysics
-        let rightPhysics = duoEngine.rightPhysics
+
+        let frameCtx = BuddySlotFrameContext(
+            settings: settings,
+            isDuo: isDuo,
+            duoSpacing: duoSpacing,
+            spacing: spacing,
+            canvasSize: canvasSize,
+            viewSize: viewSize,
+            backingScale: backingScale,
+            fullPW: fullPW,
+            fullPH: fullPH,
+            colorSpaceName: csName,
+            flipped: flipped,
+            now: now
+        )
 
         let fullGeo = SublayerSliceGeometry.compute(
             subRect: CGRect(origin: .zero, size: canvasSize),
@@ -945,71 +2244,55 @@ final class CatCanvasView: NSView {
             fullPH: fullPH,
             backingScale: backingScale
         )
-
-        guard let prevDesk = lastDeskPose else { return true }
-        let curDesk = DeskPose(
-            physics: leftPhysics,
-            settings: settings,
-            size: viewSize,
-            pixelSize: (fullGeo.pixelWidth, fullGeo.pixelHeight),
-            colorSpaceName: csName
-        )
-        if curDesk.visiblyDiffers(from: prevDesk) { return true }
-
-        let leftGeo = SublayerSliceGeometry.compute(
-            subRect: Self.buddyCanvasSubRect(isDuo: isDuo, spacing: spacing, isRightBuddy: false, flipped: flipped),
+        let pointerGeo = SublayerSliceGeometry.compute(
+            subRect: Self.pointerCanvasSubRect(isDuo: isDuo, spacing: spacing, canvasSize: canvasSize, flipped: flipped),
             canvasSize: canvasSize,
             fullPW: fullPW,
             fullPH: fullPH,
             backingScale: backingScale
         )
-        guard let prevLeft = lastLeftBuddyPose else { return true }
-        let curLeft = BuddyPose(
+        guard let prevPointer = lastPointerPose, hasPointerBacking else { return true }
+        let curPointer = PointerPose(
             physics: leftPhysics,
-            coat: settings.coatTheme,
-            eyeTheme: settings.eyeTheme,
-            hat: settings.hat,
-            accessory: settings.accessory,
-            duoMode: isDuo,
-            duoSpacing: duoSpacing,
-            isRightBuddy: false,
-            flipped: flipped,
-            christmasActive: settings.effectiveChristmasActive,
-            christmasInteractions: settings.christmasInteractions,
+            settings: settings,
             size: viewSize,
-            pixelSize: (leftGeo.pixelWidth, leftGeo.pixelHeight),
+            pixelSize: (pointerGeo.pixelWidth, pointerGeo.pixelHeight),
             colorSpaceName: csName
         )
-        if curLeft.visiblyDiffers(from: prevLeft) { return true }
+        if curPointer.visiblyDiffers(from: prevPointer) { return true }
+
+        let hasTallDeskProps = (settings.effectiveChristmasActive && settings.christmasDeskDecor)
+            || NightCompanionRenderer.isVisible(settings: settings)
+        let deskGeo = SublayerSliceGeometry.compute(
+            subRect: Self.deskCanvasSubRect(canvasSize: canvasSize, hasTallProps: hasTallDeskProps),
+            canvasSize: canvasSize,
+            fullPW: fullPW,
+            fullPH: fullPH,
+            backingScale: backingScale
+        )
+
+        guard let prevDesk = lastDeskPose, hasDeskBacking else { return true }
+        let curDesk = DeskPose(
+            duoEngine: duoEngine,
+            settings: settings,
+            size: viewSize,
+            pixelSize: (deskGeo.pixelWidth, deskGeo.pixelHeight),
+            colorSpaceName: csName
+        )
+        let glowInterval: CFTimeInterval = settings.highFrameRate ? (1.0 / 30.0) : (1.0 / 15.0)
+        if curDesk.visiblyDiffers(from: prevDesk, allowGlowDecay: now - lastDeskRenderTime >= glowInterval) {
+            return true
+        }
+
+        if buddySlotNeedsDisplay(leftBuddySlot, ctx: frameCtx) {
+            return true
+        }
 
         if isDuo {
-            if rightBuddyLayer.isHidden { return true }
-            let rightGeo = SublayerSliceGeometry.compute(
-                subRect: Self.buddyCanvasSubRect(isDuo: true, spacing: spacing, isRightBuddy: true, flipped: flipped),
-                canvasSize: canvasSize,
-                fullPW: fullPW,
-                fullPH: fullPH,
-                backingScale: backingScale
-            )
-            guard let prevRight = lastRightBuddyPose else { return true }
-            let curRight = BuddyPose(
-                physics: rightPhysics,
-                coat: settings.partnerCoatTheme,
-                eyeTheme: settings.partnerEyeTheme,
-                hat: settings.partnerHat,
-                accessory: settings.partnerAccessory,
-                duoMode: true,
-                duoSpacing: duoSpacing,
-                isRightBuddy: true,
-                flipped: flipped,
-                christmasActive: settings.effectiveChristmasActive,
-                christmasInteractions: settings.christmasInteractions,
-                size: viewSize,
-                pixelSize: (rightGeo.pixelWidth, rightGeo.pixelHeight),
-                colorSpaceName: csName
-            )
-            if curRight.visiblyDiffers(from: prevRight) { return true }
-        } else if !rightBuddyLayer.isHidden {
+            if buddySlotNeedsDisplay(rightBuddySlot, ctx: frameCtx) {
+                return true
+            }
+        } else if !rightBuddySlot.tailLayer.isHidden || !rightBuddySlot.bodyLayer.isHidden || !rightBuddySlot.pawsLayer.isHidden {
             return true
         }
 
@@ -1060,14 +2343,23 @@ final class CatCanvasView: NSView {
         guard CatSettings.shared.isEditMode, !isDraggingOrResizing else { return }
         CatSettings.shared.isEditMode = false
         needsDisplay = true
-        updateHoverAndClickThrough()
+        updateHoverAndClickThrough(force: true)
     }
 
     /// Smart click-through & petting stroke check with O(1) early-exit when cursor is outside window.
-    func updateHoverAndClickThrough() {
+    func updateHoverAndClickThrough(force: Bool = false) {
         guard let win = window else { return }
         if isDraggingOrResizing {
             win.ignoresMouseEvents = false
+            return
+        }
+
+        // Skip WindowServer IPC (NSEvent.mouseLocation) when cursor is already stationary outside window
+        if !force
+            && !wasCursorInsideWindow
+            && win.ignoresMouseEvents
+            && !hasCustomCursor
+            && (CACurrentMediaTime() - InputEngine.shared.lastMouseMoveTime > 0.15) {
             return
         }
 
@@ -1316,22 +2608,24 @@ final class CatCanvasView: NSView {
         let currentScreenPt = NSEvent.mouseLocation
         let canvasSize = CatPhysics.activeCanvasSize
         if activeResizeCorner >= 0 {
-            let dx = abs(currentScreenPt.x - resizeAnchorScreenPt.x)
-            let dy = abs(currentScreenPt.y - resizeAnchorScreenPt.y)
-            let sx = dx / canvasSize.width
-            let sy = dy / canvasSize.height
-            let newScale = max(0.45, min(2.50, max(sx, sy)))
-            let newW = canvasSize.width * newScale
-            let newH = canvasSize.height * newScale
-            let originX = (activeResizeCorner == 0 || activeResizeCorner == 2)
-                ? (resizeAnchorScreenPt.x - newW)
-                : resizeAnchorScreenPt.x
-            let originY = (activeResizeCorner == 2 || activeResizeCorner == 3)
-                ? (resizeAnchorScreenPt.y - newH)
-                : resizeAnchorScreenPt.y
-            CatSettings.shared.scale = newScale
-            win.setFrame(CGRect(x: originX, y: originY, width: newW, height: newH), display: true)
-            needsDisplay = true
+            autoreleasepool {
+                let dx = abs(currentScreenPt.x - resizeAnchorScreenPt.x)
+                let dy = abs(currentScreenPt.y - resizeAnchorScreenPt.y)
+                let sx = dx / canvasSize.width
+                let sy = dy / canvasSize.height
+                let newScale = max(0.40, min(2.50, max(sx, sy)))
+                let newW = canvasSize.width * newScale
+                let newH = canvasSize.height * newScale
+                let originX = (activeResizeCorner == 0 || activeResizeCorner == 2)
+                    ? (resizeAnchorScreenPt.x - newW)
+                    : resizeAnchorScreenPt.x
+                let originY = (activeResizeCorner == 2 || activeResizeCorner == 3)
+                    ? (resizeAnchorScreenPt.y - newH)
+                    : resizeAnchorScreenPt.y
+                CatSettings.shared.setScale(newScale, persist: false)
+                win.setFrame(CGRect(x: originX, y: originY, width: newW, height: newH), display: false)
+                needsDisplay = true
+            }
             return
         }
         guard isDragging else { return }
@@ -1351,8 +2645,11 @@ final class CatCanvasView: NSView {
         guard let win = window else { return }
         if activeResizeCorner >= 0 {
             activeResizeCorner = -1
+            invalidateCachedLayerPoses()
+            needsDisplay = true
+            CatSettings.shared.persistScale()
             OverlayWindow.saveWindowOrigin(win.frame.origin)
-            updateHoverAndClickThrough()
+            updateHoverAndClickThrough(force: true)
             return
         }
         guard isDragging else { return }
@@ -1448,7 +2745,7 @@ final class CatCanvasView: NSView {
         }
         let factor = max(0.75, min(1.35, 1.0 + event.magnification))
         let newScale = settings.scale * factor
-        (window as? OverlayWindow)?.applyScale(newScale)
+        (window as? OverlayWindow)?.applyScale(newScale, persist: false)
     }
 
     override func scrollWheel(with event: NSEvent) {
@@ -1464,7 +2761,7 @@ final class CatCanvasView: NSView {
             : event.scrollingDeltaY * 0.03
         guard abs(rawDelta) > 0.0005 else { return }
         let newScale = settings.scale * (1.0 + rawDelta)
-        (window as? OverlayWindow)?.applyScale(newScale)
+        (window as? OverlayWindow)?.applyScale(newScale, persist: false)
     }
 }
 
@@ -1477,6 +2774,7 @@ final class OverlayWindow: NSPanel {
     fileprivate static let legacyKuroPosYKey = "KuroCat.PosY"
 
     let catView = CatCanvasView()
+    private var pendingScalePersistWorkItem: DispatchWorkItem?
 
     init() {
         let scale = CatSettings.shared.scale
@@ -1498,6 +2796,7 @@ final class OverlayWindow: NSPanel {
         sharingType = .readOnly
         isOpaque = false
         backgroundColor = .clear
+        colorSpace = .sRGB
         hasShadow = false
         isMovable = false
         hidesOnDeactivate = false
@@ -1530,31 +2829,52 @@ final class OverlayWindow: NSPanel {
         }
     }
 
-    func applyScale(_ newScale: CGFloat) {
-        let clampedScale = max(0.45, min(2.50, newScale))
-        CatSettings.shared.scale = clampedScale
+    func applyScale(_ newScale: CGFloat, persist: Bool = true) {
+        let clampedScale = max(0.40, min(2.50, newScale))
+        CatSettings.shared.setScale(clampedScale, persist: persist)
         let oldFrame = frame
         let canvasSize = CatPhysics.activeCanvasSize
         let newSize = CGSize(
             width: canvasSize.width * clampedScale,
             height: canvasSize.height * clampedScale
         )
-        // Anchor bottom-center so scaling feels grounded, clamped inside active screen
+        // Anchor bottom-center so scaling stays grounded even when resting beside the Dock
         var newOrigin = CGPoint(
-            x: oldFrame.midX - newSize.width * 0.5,
+            x: (oldFrame.midX - newSize.width * 0.5).rounded(),
             y: oldFrame.minY
         )
-        if let vis = (screen ?? Self.screenContainingMouse() ?? NSScreen.main)?.visibleFrame {
-            newOrigin.x = max(vis.minX, min(vis.maxX - newSize.width, newOrigin.x))
-            newOrigin.y = max(vis.minY, min(vis.maxY - newSize.height, newOrigin.y))
+        if let sf = Self.bestScreen(for: oldFrame, fallback: screen)?.frame {
+            let minX = sf.minX - newSize.width * 0.35
+            let maxX = sf.maxX - newSize.width * 0.65
+            if minX <= maxX {
+                newOrigin.x = max(minX, min(maxX, newOrigin.x))
+            }
+            let minY = sf.minY - newSize.height * 0.25
+            let maxY = sf.maxY - newSize.height * 0.25
+            if minY <= maxY {
+                newOrigin.y = max(minY, min(maxY, newOrigin.y))
+            }
         }
         setFrame(CGRect(origin: newOrigin, size: newSize), display: true)
         catView.needsDisplay = true
-        Self.saveWindowOrigin(newOrigin)
+        pendingScalePersistWorkItem?.cancel()
+        if persist {
+            pendingScalePersistWorkItem = nil
+            Self.saveWindowOrigin(newOrigin)
+        } else {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.pendingScalePersistWorkItem = nil
+                CatSettings.shared.persistScale()
+                Self.saveWindowOrigin(self.frame.origin)
+            }
+            pendingScalePersistWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+        }
     }
 
-    /// Resizes window width when toggling Duo Mode while preserving right/left margin near screen edges
-    /// (or resizing around `midX` in the middle) and clamping strictly within `screen.visibleFrame`.
+    /// Resizes window width when toggling Duo Mode or changing Duo spacing while preserving the
+    /// exact horizontal center (shared keyboard anchor) and vertical position (never yanking above the Dock).
     func syncCanvasSizeForDuoMode() {
         let scale = CatSettings.shared.scale
         let canvasSize = CatPhysics.activeCanvasSize
@@ -1564,19 +2884,15 @@ final class OverlayWindow: NSPanel {
             height: canvasSize.height * scale
         )
         var newOrigin = CGPoint(
-            x: oldFrame.midX - newSize.width * 0.5,
+            x: (oldFrame.midX - newSize.width * 0.5).rounded(),
             y: oldFrame.minY
         )
-        if let vis = (screen ?? Self.screenContainingMouse() ?? NSScreen.main)?.visibleFrame {
-            let rightMargin = vis.maxX - oldFrame.maxX
-            let leftMargin = oldFrame.minX - vis.minX
-            if rightMargin >= -4 && rightMargin <= 64 && rightMargin <= leftMargin {
-                newOrigin.x = vis.maxX - newSize.width - max(0, rightMargin)
-            } else if leftMargin >= -4 && leftMargin <= 64 {
-                newOrigin.x = vis.minX + max(0, leftMargin)
+        if let sf = Self.bestScreen(for: oldFrame, fallback: screen)?.frame {
+            let minX = sf.minX - newSize.width * 0.35
+            let maxX = sf.maxX - newSize.width * 0.65
+            if minX <= maxX {
+                newOrigin.x = max(minX, min(maxX, newOrigin.x))
             }
-            newOrigin.x = max(vis.minX, min(vis.maxX - newSize.width, newOrigin.x))
-            newOrigin.y = max(vis.minY, min(vis.maxY - newSize.height, newOrigin.y))
         }
         setFrame(CGRect(origin: newOrigin, size: newSize), display: true)
         catView.needsDisplay = true
@@ -1623,7 +2939,7 @@ final class OverlayWindow: NSPanel {
         KeySoundEngine.shared.playHolidayChime(.giftUnwrap, forcePlay: true)
         catView.invalidateCachedLayerPoses()
         catView.needsDisplay = true
-        catView.updateHoverAndClickThrough()
+        catView.updateHoverAndClickThrough(force: true)
         catView.onWakeActive?()
     }
 
@@ -1641,12 +2957,28 @@ final class OverlayWindow: NSPanel {
         return NSScreen.screens.first(where: { $0.frame.insetBy(dx: -1, dy: -1).contains(mouseLoc) })
     }
 
+    private static func bestScreen(for rect: CGRect, fallback: NSScreen?) -> NSScreen? {
+        var best: NSScreen?
+        var bestArea: CGFloat = 0
+        for s in NSScreen.screens {
+            let inter = rect.intersection(s.frame)
+            if !inter.isNull {
+                let area = inter.width * inter.height
+                if area > bestArea {
+                    bestArea = area
+                    best = s
+                }
+            }
+        }
+        return best ?? fallback ?? screenContainingMouse() ?? NSScreen.main ?? NSScreen.screens.first
+    }
+
     private static func isSufficientlyVisibleOnAnyScreen(_ rect: CGRect) -> Bool {
         for s in NSScreen.screens {
-            let vis = s.visibleFrame
-            let maxPossibleArea = max(1.0, min(rect.width, vis.width) * min(rect.height, vis.height))
-            let inter = rect.intersection(vis)
-            if !inter.isNull && (inter.width * inter.height) >= maxPossibleArea * 0.60 {
+            let bounds = s.frame
+            let maxPossibleArea = max(1.0, min(rect.width, bounds.width) * min(rect.height, bounds.height))
+            let inter = rect.intersection(bounds)
+            if !inter.isNull && (inter.width * inter.height) >= maxPossibleArea * 0.55 {
                 return true
             }
         }

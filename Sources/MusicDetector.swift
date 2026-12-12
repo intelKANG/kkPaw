@@ -37,9 +37,30 @@ final class MusicDetector {
     private var deviceListenerBlocks: [AudioDeviceID: AudioObjectPropertyListenerBlock] = [:]
     private var processListListenerBlock: AudioObjectPropertyListenerBlock?
     private var processListenerBlocks: [AudioObjectID: AudioObjectPropertyListenerBlock] = [:]
+    private var supportsProcessObjectList: Bool?
+    private var lastKnownProcessObjectIDs: [AudioObjectID] = []
     private var passivePlayerPlaying: [String: Bool] = [:]
     private var distributedObservers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
+
+    // Monotonic generation guarded by `generationLock` so queued main-thread publishes cannot resurrect state after `stop()`.
+    private let generationLock = NSLock()
+    private var publishGeneration: UInt64 = 0
+
+    private func currentPublishGeneration() -> UInt64 {
+        generationLock.lock()
+        defer { generationLock.unlock() }
+        return publishGeneration
+    }
+
+    @discardableResult
+    private func incrementPublishGeneration() -> UInt64 {
+        generationLock.lock()
+        publishGeneration &+= 1
+        let gen = publishGeneration
+        generationLock.unlock()
+        return gen
+    }
 
     private static let systemObjectID = AudioObjectID(kAudioObjectSystemObject)
 
@@ -271,6 +292,7 @@ final class MusicDetector {
         queue.async { [weak self] in
             guard let self, !self.isStarted else { return }
             self.isStarted = true
+            self.incrementPublishGeneration()
 
             self.registerNotificationObserversOnQueue()
 
@@ -284,8 +306,8 @@ final class MusicDetector {
                 self.devicesListenerBlock = devBlock
             }
 
-            var procListAddr = Self.processListAddress
-            if AudioObjectHasProperty(Self.systemObjectID, &procListAddr) {
+            if self.hasProcessObjectListSupportOnQueue() {
+                var procListAddr = Self.processListAddress
                 let procListBlock: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
                     guard let self, self.isStarted else { return }
                     self.refreshProcessListenersOnQueue()
@@ -305,9 +327,11 @@ final class MusicDetector {
     func stop() {
         var shouldResetMainState = false
         var shouldResetOtherAudio = false
+        var stopGen: UInt64 = 0
         queue.sync {
             guard isStarted else { return }
             isStarted = false
+            stopGen = incrementPublishGeneration()
 
             pendingStartWorkItem?.cancel()
             pendingStartWorkItem = nil
@@ -339,6 +363,7 @@ final class MusicDetector {
                 AudioObjectRemovePropertyListenerBlock(procObj, &address, queue, block)
             }
             processListenerBlocks.removeAll()
+            lastKnownProcessObjectIDs.removeAll()
             passivePlayerPlaying.removeAll()
 
             if reportedPlaying {
@@ -353,14 +378,20 @@ final class MusicDetector {
 
         if shouldResetMainState || shouldResetOtherAudio {
             let applyReset: () -> Void = { [weak self] in
-                guard let self else { return }
+                guard let self, self.currentPublishGeneration() == stopGen else { return }
                 if shouldResetMainState {
+                    let changed = self.isPlayingMusic
                     self.isPlayingMusic = false
-                    self.onMusicStateChanged?(false)
+                    if changed {
+                        self.onMusicStateChanged?(false)
+                    }
                 }
                 if shouldResetOtherAudio {
+                    let changed = self.isAnyOtherAppPlayingAudio
                     self.isAnyOtherAppPlayingAudio = false
-                    self.onOtherAudioStateChanged?(false)
+                    if changed {
+                        self.onOtherAudioStateChanged?(false)
+                    }
                 }
             }
             if Thread.isMainThread {
@@ -650,14 +681,14 @@ final class MusicDetector {
 
     private func evaluatePlaybackStateOnQueue() {
         guard isStarted else { return }
-        let musicActive = isMusicCurrentlyActiveOnQueue()
+        let snapshot = evaluateActiveAudioSnapshotOnQueue()
 
-        if musicActive {
+        if snapshot.musicActive {
             if !reportedPlaying && pendingStartWorkItem == nil {
                 let workItem = DispatchWorkItem { [weak self] in
                     guard let self, self.isStarted else { return }
                     self.pendingStartWorkItem = nil
-                    if self.isMusicCurrentlyActiveOnQueue() {
+                    if self.evaluateActiveAudioSnapshotOnQueue().musicActive {
                         self.publishStateOnQueue(true)
                     }
                 }
@@ -670,8 +701,7 @@ final class MusicDetector {
             publishStateOnQueue(false)
         }
 
-        let otherAudioActive = isOtherAudioCurrentlyActiveOnQueue()
-        if otherAudioActive {
+        if snapshot.otherAudioActive {
             pendingOtherAudioQuietWorkItem?.cancel()
             pendingOtherAudioQuietWorkItem = nil
             publishOtherAudioStateOnQueue(true)
@@ -679,7 +709,7 @@ final class MusicDetector {
             let quietItem = DispatchWorkItem { [weak self] in
                 guard let self, self.isStarted else { return }
                 self.pendingOtherAudioQuietWorkItem = nil
-                if !self.isOtherAudioCurrentlyActiveOnQueue() {
+                if !self.evaluateActiveAudioSnapshotOnQueue().otherAudioActive {
                     self.publishOtherAudioStateOnQueue(false)
                 }
             }
@@ -688,12 +718,16 @@ final class MusicDetector {
         }
     }
 
-    private func isOtherAudioCurrentlyActiveOnQueue() -> Bool {
+    /// Evaluates both music playback and any-other-app audio output in a single CoreAudio & process scan.
+    private func evaluateActiveAudioSnapshotOnQueue() -> (musicActive: Bool, otherAudioActive: Bool) {
         let passiveStates = cleanedPassiveStatesOnQueue()
 
-        // Preferred path (macOS 14.2+): inspect per-process CoreAudio output objects, strictly excluding kkPaw's own PID.
+        // Preferred path (macOS 14.2+): inspect per-process CoreAudio output objects once, strictly excluding kkPaw's own PID.
         if let procObjs = fetchProcessObjectIDs() {
             let ownPID = getpid()
+            var musicActive = false
+            var otherAudioActive = false
+
             for obj in procObjs where obj != AudioObjectID(kAudioObjectUnknown) {
                 guard isProcessRunningOutput(obj) else { continue }
                 let pid = queryProcessPID(obj) ?? 0
@@ -715,100 +749,58 @@ final class MusicDetector {
                     procName = queryBSDProcessName(pid: pid)
                 }
 
-                if Self.isOtherAudioActiveProcess(
+                if !musicActive, Self.isEligibleMusicProcess(
                     pid: pid,
                     ownPID: ownPID,
                     bundleID: bid,
                     processName: procName,
                     passiveStates: passiveStates
                 ) {
-                    return true
-                }
-            }
-            return false
-        }
-
-        // Legacy fallback (macOS 13.0–14.1 without CoreAudio Process Objects)
-        if passiveStates.values.contains(true) {
-            return true
-        }
-        if KeySoundEngine.shared.isEngineRunning {
-            return false
-        }
-        let anyDeviceRunning = deviceListenerBlocks.keys.contains { isDeviceRunning($0) }
-        if !anyDeviceRunning {
-            return false
-        }
-        if !passiveStates.isEmpty && passiveStates.values.allSatisfy({ $0 == false }) {
-            return false
-        }
-        return true
-    }
-
-    private func isMusicCurrentlyActiveOnQueue() -> Bool {
-        let passiveStates = cleanedPassiveStatesOnQueue()
-
-        // Preferred path (macOS 14.2+): inspect per-process CoreAudio objects with zero TCC permissions.
-        if let procObjs = fetchProcessObjectIDs() {
-            let ownPID = getpid()
-            for obj in procObjs where obj != AudioObjectID(kAudioObjectUnknown) {
-                guard isProcessRunningOutput(obj) else { continue }
-                let pid = queryProcessPID(obj) ?? 0
-                if pid <= 0 || pid == ownPID {
-                    continue
+                    musicActive = true
                 }
 
-                var bid = queryProcessBundleID(obj) ?? ""
-                var procName = ""
-                if pid > 0, let runningApp = NSRunningApplication(processIdentifier: pid) {
-                    if bid.isEmpty {
-                        bid = runningApp.bundleIdentifier ?? ""
-                    }
-                    procName = runningApp.localizedName
-                        ?? runningApp.executableURL?.deletingPathExtension().lastPathComponent
-                        ?? ""
-                }
-                if procName.isEmpty && pid > 0 {
-                    procName = queryBSDProcessName(pid: pid)
-                }
-
-                if Self.isEligibleMusicProcess(
+                if !otherAudioActive, Self.isOtherAudioActiveProcess(
                     pid: pid,
                     ownPID: ownPID,
                     bundleID: bid,
                     processName: procName,
                     passiveStates: passiveStates
                 ) {
-                    return true
+                    otherAudioActive = true
+                }
+
+                if musicActive && otherAudioActive {
+                    break
                 }
             }
-            return false
+            return (musicActive, otherAudioActive)
         }
 
         // Legacy fallback (macOS 11.0–14.1 without CoreAudio Process Objects):
         // 1. Honor explicit Playing state from Apple Music / Spotify notifications.
         if passiveStates.values.contains(true) {
-            return true
+            return (true, true)
         }
-        // 2. If all known notification players explicitly reported Paused/Stopped or KeySoundEngine is active, veto.
+        // 2. If KeySoundEngine is active or all known notification players explicitly reported Paused/Stopped, veto.
         if KeySoundEngine.shared.isEngineRunning {
-            return false
+            return (false, false)
         }
         let anyDeviceRunning = deviceListenerBlocks.keys.contains { isDeviceRunning($0) }
         if !anyDeviceRunning {
-            return false
+            return (false, false)
         }
         if !passiveStates.isEmpty && passiveStates.values.allSatisfy({ $0 == false }) {
-            return false
+            return (false, false)
         }
-        return true
+        return (true, true)
     }
 
     private func publishStateOnQueue(_ playing: Bool) {
         guard playing != reportedPlaying else { return }
         reportedPlaying = playing
+        let gen = currentPublishGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.currentPublishGeneration() == gen else { return }
             self.isPlayingMusic = playing
             self.onMusicStateChanged?(playing)
         }
@@ -817,8 +809,9 @@ final class MusicDetector {
     private func publishOtherAudioStateOnQueue(_ active: Bool) {
         guard active != reportedOtherAudio else { return }
         reportedOtherAudio = active
+        let gen = currentPublishGeneration()
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
+            guard let self, self.currentPublishGeneration() == gen else { return }
             self.isAnyOtherAppPlayingAudio = active
             self.onOtherAudioStateChanged?(active)
         }
@@ -861,27 +854,56 @@ final class MusicDetector {
         return status == noErr && isRunning != 0
     }
 
-    /// Returns `nil` when CoreAudio Process Objects (`'prs#'`) are unsupported on the host OS,
-    /// or the current array of `AudioObjectID` process handles on macOS 14.2+.
-    private func fetchProcessObjectIDs() -> [AudioObjectID]? {
+    private func hasProcessObjectListSupportOnQueue() -> Bool {
+        if let cached = supportsProcessObjectList {
+            return cached
+        }
         var address = Self.processListAddress
-        guard AudioObjectHasProperty(Self.systemObjectID, &address) else {
-            return nil
-        }
-        var dataSize: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(Self.systemObjectID, &address, 0, nil, &dataSize) == noErr else {
-            return nil
-        }
-        let stride = MemoryLayout<AudioObjectID>.size
-        let count = Int(dataSize) / stride
-        guard count > 0 else { return [] }
+        let supported = AudioObjectHasProperty(Self.systemObjectID, &address)
+        supportsProcessObjectList = supported
+        return supported
+    }
 
-        var objects = [AudioObjectID](repeating: AudioObjectID(kAudioObjectUnknown), count: count)
-        guard AudioObjectGetPropertyData(Self.systemObjectID, &address, 0, nil, &dataSize, &objects) == noErr else {
+    /// Returns `nil` ONLY when CoreAudio Process Objects (`'prs#'`) are unsupported on the host OS (macOS < 14.2),
+    /// or the current array of `AudioObjectID` process handles on macOS 14.2+ (retrying transient size races).
+    private func fetchProcessObjectIDs() -> [AudioObjectID]? {
+        guard hasProcessObjectListSupportOnQueue() else {
             return nil
         }
-        let actualCount = min(count, Int(dataSize) / stride)
-        return Array(objects.prefix(actualCount))
+
+        var address = Self.processListAddress
+        let stride = MemoryLayout<AudioObjectID>.size
+
+        for _ in 0..<3 {
+            var dataSize: UInt32 = 0
+            let sizeStatus = AudioObjectGetPropertyDataSize(Self.systemObjectID, &address, 0, nil, &dataSize)
+            if sizeStatus == OSStatus(kAudioHardwareBadPropertySizeError) {
+                continue
+            }
+            guard sizeStatus == noErr else {
+                return lastKnownProcessObjectIDs
+            }
+            let count = Int(dataSize) / stride
+            guard count > 0 else {
+                lastKnownProcessObjectIDs = []
+                return []
+            }
+
+            var objects = [AudioObjectID](repeating: AudioObjectID(kAudioObjectUnknown), count: count)
+            let dataStatus = AudioObjectGetPropertyData(Self.systemObjectID, &address, 0, nil, &dataSize, &objects)
+            if dataStatus == OSStatus(kAudioHardwareBadPropertySizeError) {
+                continue
+            }
+            guard dataStatus == noErr else {
+                return lastKnownProcessObjectIDs
+            }
+            let actualCount = min(count, Int(dataSize) / stride)
+            let result = Array(objects.prefix(actualCount))
+            lastKnownProcessObjectIDs = result
+            return result
+        }
+
+        return lastKnownProcessObjectIDs
     }
 
     private func isProcessRunningOutput(_ procObj: AudioObjectID) -> Bool {

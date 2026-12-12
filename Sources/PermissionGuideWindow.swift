@@ -192,7 +192,6 @@ private final class DraggableAppWellView: NSView, NSDraggingSource {
 /// so the user can drag `kkPaw.app` directly into the Input Monitoring list.
 final class PermissionGuideWindow: NSPanel {
     var onResetStaleCache: (() -> Void)?
-    var onRelaunchApp: (() -> Void)?
 
     private let dragWell = DraggableAppWellView(frame: .zero)
     private let titleLabel = NSTextField(labelWithString: "")

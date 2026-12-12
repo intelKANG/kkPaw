@@ -7,20 +7,41 @@ import Security
 final class UpdateManager {
     static let shared = UpdateManager()
 
+    private static let ephemeralSession: URLSession = {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.urlCache = nil
+        cfg.requestCachePolicy = .reloadIgnoringLocalCacheData
+        cfg.httpCookieAcceptPolicy = .never
+        cfg.httpShouldSetCookies = false
+        return URLSession(configuration: cfg)
+    }()
+
     private let latestReleaseURL = URL(string: "https://api.github.com/repos/intelKANG/kkPaw/releases/latest")!
     private let latestReleaseWebURL = URL(string: "https://github.com/intelKANG/kkPaw/releases/latest")!
     private let releasesPageURL = URL(string: "https://github.com/intelKANG/kkPaw/releases")!
 
     private let lastCheckKey = "kkPaw.LastUpdateCheckTime"
     private let lastFailedAttemptKey = "kkPaw.LastFailedUpdateCheckTime"
-    private let skippedVersionKey = "kkPaw.SkippedUpdateVersion"
-    private let skippedTimeKey = "kkPaw.SkippedUpdateTime"
 
     private let autoCheckInterval: TimeInterval = 3 * 24 * 60 * 60
     private let retryBackoffInterval: TimeInterval = 6 * 60 * 60
-    private let laterSnoozeInterval: TimeInterval = 7 * 24 * 60 * 60
     private let autoCheckDelay: TimeInterval = 8.0
     private let wakeAutoCheckDelay: TimeInterval = 18.0
+
+    private static let allowedGitHubHosts: Set<String> = [
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com"
+    ]
+
+    /// Enforces HTTPS and an explicit GitHub host allowlist for update release pages and asset downloads.
+    static func isAllowedGitHubURL(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased() else {
+            return false
+        }
+        return allowedGitHubHosts.contains(host)
+    }
 
     private var isChecking = false
     private var activeCheckIsManual = false
@@ -104,27 +125,74 @@ final class UpdateManager {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Parses leading numeric SemVer components (e.g. "1.4.0-beta.1" -> [1, 4, 0]).
-    static func parseSemVerTuple(_ raw: String) -> [Int] {
-        let normalized = normalizeVersion(raw)
-        let core = normalized.split(whereSeparator: { $0 == "-" || $0 == "+" }).first.map(String.init) ?? normalized
-        let parts = core.split(separator: ".").compactMap { Int($0) }
-        return parts.isEmpty ? [0] : parts
+    private struct ParsedSemVer {
+        let core: [Int]
+        let prerelease: [String]
     }
 
-    /// Returns true if `remote` is strictly newer than `local` by SemVer numeric tuple comparison.
+    private static func parseSemVer(_ raw: String) -> ParsedSemVer {
+        let normalized = normalizeVersion(raw)
+        let withoutBuild = normalized.split(separator: "+", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? normalized
+        let parts = withoutBuild.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+        let coreStr = String(parts[0])
+        let coreComponents = coreStr.split(separator: ".", omittingEmptySubsequences: false).map { seg -> Int in
+            if let value = Int(seg), value >= 0 {
+                return value
+            }
+            return 0
+        }
+        let core = coreComponents.isEmpty ? [0] : coreComponents
+        let prerelease: [String]
+        if parts.count > 1 && !parts[1].isEmpty {
+            prerelease = parts[1].split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+        } else {
+            prerelease = []
+        }
+        return ParsedSemVer(core: core, prerelease: prerelease)
+    }
+
+    /// Parses positional numeric SemVer components (e.g. "1.4.0-beta.1" -> [1, 4, 0]); non-numeric components map to 0 rather than shifting subsequent positions.
+    static func parseSemVerTuple(_ raw: String) -> [Int] {
+        parseSemVer(raw).core
+    }
+
+    /// Returns true if `remote` is strictly newer than `local` per SemVer 2.0.0 (including prerelease < stable).
     static func isVersion(_ remote: String, newerThan local: String) -> Bool {
-        let r = parseSemVerTuple(remote)
-        let l = parseSemVerTuple(local)
-        let count = max(r.count, l.count)
+        let r = parseSemVer(remote)
+        let l = parseSemVer(local)
+        let count = max(r.core.count, l.core.count)
         for i in 0..<count {
-            let rv = i < r.count ? r[i] : 0
-            let lv = i < l.count ? l[i] : 0
+            let rv = i < r.core.count ? r.core[i] : 0
+            let lv = i < l.core.count ? l.core[i] : 0
             if rv != lv {
                 return rv > lv
             }
         }
-        return false
+        if r.prerelease.isEmpty && l.prerelease.isEmpty {
+            return false
+        }
+        if r.prerelease.isEmpty != l.prerelease.isEmpty {
+            return r.prerelease.isEmpty
+        }
+        let shared = min(r.prerelease.count, l.prerelease.count)
+        for i in 0..<shared {
+            let rp = r.prerelease[i]
+            let lp = l.prerelease[i]
+            if rp == lp { continue }
+            let rNum = Int(rp)
+            let lNum = Int(lp)
+            switch (rNum, lNum) {
+            case let (rn?, ln?):
+                return rn > ln
+            case (nil, _?):
+                return true
+            case (_?, nil):
+                return false
+            case (nil, nil):
+                return rp > lp
+            }
+        }
+        return r.prerelease.count > l.prerelease.count
     }
 
     // MARK: - Public Entry Points
@@ -207,7 +275,7 @@ final class UpdateManager {
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             request.setValue("kkPaw", forHTTPHeaderField: "User-Agent")
 
-            let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            let task = Self.ephemeralSession.dataTask(with: request) { [weak self] data, response, error in
                 guard let self else { return }
                 DispatchQueue.main.async {
                     let effectiveManual = manual || self.activeCheckIsManual
@@ -273,7 +341,7 @@ final class UpdateManager {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("kkPaw", forHTTPHeaderField: "User-Agent")
 
-        let task = URLSession.shared.dataTask(with: request) { [weak self] _, response, error in
+        let task = Self.ephemeralSession.dataTask(with: request) { [weak self] _, response, error in
             guard let self else { return }
             DispatchQueue.main.async {
                 let effectiveManual = manual || self.activeCheckIsManual
@@ -338,15 +406,21 @@ final class UpdateManager {
         task.resume()
     }
 
-    /// Extracts `<tag>` from a redirected GitHub release URL path like `/intelKANG/kkPaw/releases/tag/kkPaw-v1.6.0`.
+    /// Extracts `<tag>` from a redirected GitHub release URL like `https://github.com/intelKANG/kkPaw/releases/tag/kkPaw-v1.6.0`.
     static func extractReleaseTag(from url: URL) -> String? {
+        guard url.scheme?.lowercased() == "https",
+              url.host?.lowercased() == "github.com" else {
+            return nil
+        }
         let path = url.path
-        guard let markerRange = path.range(of: "/releases/tag/") else { return nil }
-        let suffix = path[markerRange.upperBound...]
+        let requiredPrefix = "/intelKANG/kkPaw/releases/tag/"
+        guard path.lowercased().hasPrefix(requiredPrefix.lowercased()) else { return nil }
+        let suffix = path.dropFirst(requiredPrefix.count)
         guard let rawSegment = suffix.split(separator: "/").first else { return nil }
         let rawTag = String(rawSegment)
         let decoded = (rawTag.removingPercentEncoding ?? rawTag).trimmingCharacters(in: .whitespacesAndNewlines)
-        return decoded.isEmpty ? nil : decoded
+        guard !decoded.isEmpty, !decoded.contains("/"), !decoded.contains("..") else { return nil }
+        return decoded
     }
 
     private func recordSuccessfulCheck() {
@@ -357,31 +431,6 @@ final class UpdateManager {
 
     private func recordFailedAutoAttempt() {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastFailedAttemptKey)
-    }
-
-    private func isVersionSnoozed(_ remoteVersion: String, now: TimeInterval = Date().timeIntervalSince1970) -> Bool {
-        let defaults = UserDefaults.standard
-        guard let skippedRaw = defaults.string(forKey: skippedVersionKey) else { return false }
-        let skippedVersion = Self.normalizeVersion(skippedRaw)
-        guard skippedVersion == remoteVersion else { return false }
-        let skippedTime = defaults.double(forKey: skippedTimeKey)
-        guard skippedTime > 0, now >= skippedTime else { return false }
-        return (now - skippedTime) < laterSnoozeInterval
-    }
-
-    private func recordSkippedVersion(_ remoteVersion: String) {
-        let defaults = UserDefaults.standard
-        defaults.set(remoteVersion, forKey: skippedVersionKey)
-        defaults.set(Date().timeIntervalSince1970, forKey: skippedTimeKey)
-    }
-
-    private func clearSkippedVersionIfMatching(_ version: String) {
-        let defaults = UserDefaults.standard
-        if let skippedRaw = defaults.string(forKey: skippedVersionKey),
-           Self.normalizeVersion(skippedRaw) == version {
-            defaults.removeObject(forKey: skippedVersionKey)
-            defaults.removeObject(forKey: skippedTimeKey)
-        }
     }
 
     // MARK: - Release Notes Sanitizer
@@ -746,28 +795,49 @@ final class UpdateManager {
             return
         }
 
-        if !manual && isVersionSnoozed(remoteVersion) {
-            return
-        }
-
         let zipAsset = release.assets.first { asset in
             let lower = asset.name.lowercased()
-            return lower.contains("kkpaw") && lower.hasSuffix(".zip")
+            guard lower.contains("kkpaw") && lower.hasSuffix(".zip") else { return false }
+            guard let url = URL(string: asset.browserDownloadURL) else { return false }
+            return Self.isAllowedGitHubURL(url)
         }
 
-        let releaseURL = release.htmlURL.flatMap(URL.init(string:)) ?? releasesPageURL
+        let releaseURL: URL
+        if let rawHTML = release.htmlURL,
+           let parsed = URL(string: rawHTML),
+           Self.isAllowedGitHubURL(parsed) {
+            releaseURL = parsed
+        } else {
+            releaseURL = releasesPageURL
+        }
+
+        let hasValidDigest = zipAsset?.digest.flatMap(Self.parseSHA256Hex) != nil
+        let isPinnedBuild: Bool
+        if case .pinned = Self.runningAppSigningRequirement() {
+            isPinnedBuild = true
+        } else {
+            isPinnedBuild = false
+        }
 
         if !manual {
-            guard let zipAsset else {
-                recordFailedAutoAttempt()
+            if isPinnedBuild, hasValidDigest, let zipAsset {
+                downloadAndInstallUpdate(
+                    asset: zipAsset,
+                    version: remoteVersion,
+                    releasePageURL: releaseURL,
+                    silent: true
+                )
                 return
             }
-            clearSkippedVersionIfMatching(remoteVersion)
-            downloadAndInstallUpdate(
-                asset: zipAsset,
-                version: remoteVersion,
+            // Refuse silent auto-install when running an ad-hoc build or when SHA-256 digest is absent:
+            // surface the update panel directing the user to the release page instead.
+            showUpdateAvailableAlert(
+                remoteVersion: remoteVersion,
+                localVersion: localVersion,
+                releaseNotes: release.body,
+                zipAsset: nil,
                 releasePageURL: releaseURL,
-                silent: true
+                manual: false
             )
             return
         }
@@ -778,7 +848,7 @@ final class UpdateManager {
             releaseNotes: release.body,
             zipAsset: zipAsset,
             releasePageURL: releaseURL,
-            manual: manual
+            manual: true
         )
     }
 
@@ -824,7 +894,6 @@ final class UpdateManager {
             onUpdateNow: { [weak self] in
                 guard let self, let zipAsset else { return }
                 self.activeUpdatePanel = nil
-                self.clearSkippedVersionIfMatching(remoteVersion)
                 self.downloadAndInstallUpdate(
                     asset: zipAsset,
                     version: remoteVersion,
@@ -837,11 +906,7 @@ final class UpdateManager {
                 NSWorkspace.shared.open(releasePageURL)
             },
             onLater: { [weak self] in
-                guard let self else { return }
-                self.activeUpdatePanel = nil
-                if !manual {
-                    self.recordSkippedVersion(remoteVersion)
-                }
+                self?.activeUpdatePanel = nil
             }
         )
         activeUpdatePanel = panel
@@ -850,6 +915,15 @@ final class UpdateManager {
 
     // MARK: - Download, Verify & Atomic Install
 
+    private struct InstallErrorMessages {
+        let checksumMismatch: String
+        let downloadedFileMissing: String
+        let extractFailed: String
+        let appNotFound: String
+        let signatureFailed: String
+        let notAppBundle: String
+    }
+
     private func downloadAndInstallUpdate(
         asset: GitHubAsset,
         version: String,
@@ -857,17 +931,29 @@ final class UpdateManager {
         silent: Bool = false
     ) {
         guard !isUpdating else { return }
-        guard let downloadURL = URL(string: asset.browserDownloadURL) else {
+        let safeReleasePageURL = Self.isAllowedGitHubURL(releasePageURL) ? releasePageURL : releasesPageURL
+        guard let downloadURL = URL(string: asset.browserDownloadURL),
+              Self.isAllowedGitHubURL(downloadURL) else {
             if silent {
                 recordFailedAutoAttempt()
             } else {
                 showInstallErrorAlert(
                     detail: L10n.updateInvalidDownloadURL,
-                    releasePageURL: releasePageURL
+                    releasePageURL: safeReleasePageURL
                 )
             }
             return
         }
+
+        // Snapshot localized strings on the main thread before dispatching background work.
+        let errorMessages = InstallErrorMessages(
+            checksumMismatch: Self.localizedChecksumMismatchError,
+            downloadedFileMissing: L10n.updateDownloadedFileMissing,
+            extractFailed: L10n.updateExtractFailed,
+            appNotFound: L10n.updateAppNotFound,
+            signatureFailed: L10n.updateSignatureFailed,
+            notAppBundle: L10n.updateNotAppBundle
+        )
 
         isUpdating = true
 
@@ -875,27 +961,34 @@ final class UpdateManager {
         request.timeoutInterval = 120
         request.setValue("kkPaw", forHTTPHeaderField: "User-Agent")
 
-        let task = URLSession.shared.downloadTask(with: request) { [weak self] tempURL, response, error in
+        let task = Self.ephemeralSession.downloadTask(with: request) { [weak self] tempURL, response, error in
             guard let self else { return }
 
             if let error {
-                self.finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL, silent: silent)
+                self.finishInstallWithError(error.localizedDescription, releasePageURL: safeReleasePageURL, silent: silent)
                 return
             }
 
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                self.finishInstallWithError(
-                    L10n.updateDownloadHTTPError(http.statusCode),
-                    releasePageURL: releasePageURL,
-                    silent: silent
-                )
+                let statusCode = http.statusCode
+                DispatchQueue.main.async {
+                    self.isUpdating = false
+                    if silent {
+                        self.recordFailedAutoAttempt()
+                    } else {
+                        self.showInstallErrorAlert(
+                            detail: L10n.updateDownloadHTTPError(statusCode),
+                            releasePageURL: safeReleasePageURL
+                        )
+                    }
+                }
                 return
             }
 
             guard let tempURL else {
                 self.finishInstallWithError(
-                    L10n.updateDownloadedFileMissing,
-                    releasePageURL: releasePageURL,
+                    errorMessages.downloadedFileMissing,
+                    releasePageURL: safeReleasePageURL,
                     silent: silent
                 )
                 return
@@ -911,7 +1004,7 @@ final class UpdateManager {
                 try fm.copyItem(at: tempURL, to: stagedZip)
             } catch {
                 try? fm.removeItem(at: stagingDir)
-                self.finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL, silent: silent)
+                self.finishInstallWithError(error.localizedDescription, releasePageURL: safeReleasePageURL, silent: silent)
                 return
             }
 
@@ -925,7 +1018,8 @@ final class UpdateManager {
                     stagingDir: stagingDir,
                     expectedDigest: asset.digest,
                     version: version,
-                    releasePageURL: releasePageURL,
+                    releasePageURL: safeReleasePageURL,
+                    errorMessages: errorMessages,
                     silent: silent
                 )
             }
@@ -993,7 +1087,7 @@ final class UpdateManager {
     }
 
     private enum SelfSigningRequirement {
-        case adHoc(SecRequirement?)
+        case adHoc(SecRequirement)
         case pinned(SecRequirement)
         case unavailable
     }
@@ -1001,7 +1095,10 @@ final class UpdateManager {
     private static func runningAppSigningRequirement() -> SelfSigningRequirement {
         var bundleIDReq: SecRequirement?
         let expectedID = Bundle.main.bundleIdentifier ?? "com.kang.kkpaw"
-        SecRequirementCreateWithString("identifier \"\(expectedID)\"" as CFString, [], &bundleIDReq)
+        guard SecRequirementCreateWithString("identifier \"\(expectedID)\"" as CFString, [], &bundleIDReq) == errSecSuccess,
+              let bundleIDReq else {
+            return .unavailable
+        }
 
         guard Bundle.main.bundleURL.pathExtension.lowercased() == "app" else {
             return .adHoc(bundleIDReq)
@@ -1063,16 +1160,26 @@ final class UpdateManager {
         expectedDigest: String?,
         version: String,
         releasePageURL: URL,
+        errorMessages: InstallErrorMessages,
         silent: Bool = false
     ) {
         let fm = FileManager.default
         defer { try? fm.removeItem(at: stagingDir) }
 
-        // 0. Verify SHA-256 digest of downloaded .zip before extraction when digest is present on GitHubAsset
-        if let rawDigest = expectedDigest?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !rawDigest.isEmpty {
+        // 0. Verify SHA-256 digest of downloaded .zip before extraction.
+        // Silent auto-install strictly requires both a certificate-pinned running build and a valid SHA-256 digest.
+        if silent {
+            guard case .pinned = Self.runningAppSigningRequirement(),
+                  let rawDigest = expectedDigest?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !rawDigest.isEmpty,
+                  Self.verifySHA256(of: stagedZip, expectedDigest: rawDigest) else {
+                finishInstallWithError(errorMessages.checksumMismatch, releasePageURL: releasePageURL, silent: false)
+                return
+            }
+        } else if let rawDigest = expectedDigest?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !rawDigest.isEmpty {
             guard Self.verifySHA256(of: stagedZip, expectedDigest: rawDigest) else {
-                finishInstallWithError(Self.localizedChecksumMismatchError, releasePageURL: releasePageURL, silent: silent)
+                finishInstallWithError(errorMessages.checksumMismatch, releasePageURL: releasePageURL, silent: false)
                 return
             }
         }
@@ -1088,46 +1195,38 @@ final class UpdateManager {
         // 1. Unzip via /usr/bin/ditto -xk
         let unzipResult = runProcess("/usr/bin/ditto", arguments: ["-xk", stagedZip.path, extractDir.path])
         guard unzipResult.status == 0 else {
-            let msg = unzipResult.stderr.isEmpty ? L10n.updateExtractFailed : unzipResult.stderr
+            let msg = unzipResult.stderr.isEmpty ? errorMessages.extractFailed : unzipResult.stderr
             finishInstallWithError(msg, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
-        // 2. Locate kkPaw.app inside extracted directory
+        // 2. Locate kkPaw.app inside extracted directory (rejecting symlinks & path escapes)
         guard let extractedAppURL = locateAppBundle(in: extractDir) else {
-            finishInstallWithError(L10n.updateAppNotFound, releasePageURL: releasePageURL, silent: silent)
+            finishInstallWithError(errorMessages.appNotFound, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
         // 3. Verify SecStaticCode designated requirement + strict deep codesign check
         guard Self.verifyCodeSignature(of: extractedAppURL) else {
-            finishInstallWithError(L10n.updateSignatureFailed, releasePageURL: releasePageURL, silent: silent)
+            finishInstallWithError(errorMessages.signatureFailed, releasePageURL: releasePageURL, silent: silent)
             return
         }
         let signResult = runProcess("/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", extractedAppURL.path])
         guard signResult.status == 0 else {
-            let msg = signResult.stderr.isEmpty ? L10n.updateSignatureFailed : signResult.stderr
+            let msg = signResult.stderr.isEmpty ? errorMessages.signatureFailed : signResult.stderr
             finishInstallWithError(msg, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
-        // 4. Atomically replace current Bundle.main.bundleURL (with safe backup in temp during swap)
+        // 4. Atomically replace current Bundle.main.bundleURL
         let currentAppURL = Bundle.main.bundleURL
         guard currentAppURL.pathExtension.lowercased() == "app" else {
-            finishInstallWithError(L10n.updateNotAppBundle, releasePageURL: releasePageURL, silent: silent)
+            finishInstallWithError(errorMessages.notAppBundle, releasePageURL: releasePageURL, silent: silent)
             return
         }
 
-        let backupAppURL = stagingDir.appendingPathComponent("backup-\(currentAppURL.lastPathComponent)")
         do {
-            try fm.moveItem(at: currentAppURL, to: backupAppURL)
-            do {
-                try fm.moveItem(at: extractedAppURL, to: currentAppURL)
-            } catch {
-                // Roll back backup if moving new app into place fails
-                try? fm.moveItem(at: backupAppURL, to: currentAppURL)
-                throw error
-            }
+            _ = try fm.replaceItemAt(currentAppURL, withItemAt: extractedAppURL, backupItemName: nil, options: [])
         } catch {
             finishInstallWithError(error.localizedDescription, releasePageURL: releasePageURL, silent: silent)
             return
@@ -1137,23 +1236,35 @@ final class UpdateManager {
         DispatchQueue.main.async {
             self.isUpdating = false
             if silent || CatSettings.shared.autoRestartOnUpdate {
-                self.relaunchApp(at: currentAppURL)
+                self.relaunchApp(at: currentAppURL, releasePageURL: releasePageURL)
             } else {
-                self.showUpdateInstalledAlert(version: version, appURL: currentAppURL)
+                self.showUpdateInstalledAlert(version: version, appURL: currentAppURL, releasePageURL: releasePageURL)
             }
         }
+    }
+
+    private func isSafeAppBundle(_ candidate: URL, inside root: URL) -> Bool {
+        guard let values = try? candidate.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+              values.isSymbolicLink != true,
+              values.isDirectory == true else {
+            return false
+        }
+        let resolvedRoot = root.resolvingSymlinksInPath().standardizedFileURL.path
+        let rootPrefix = resolvedRoot.hasSuffix("/") ? resolvedRoot : resolvedRoot + "/"
+        let resolvedCandidate = candidate.resolvingSymlinksInPath().standardizedFileURL.path
+        return resolvedCandidate.hasPrefix(rootPrefix)
     }
 
     private func locateAppBundle(in directory: URL) -> URL? {
         let fm = FileManager.default
         let direct = directory.appendingPathComponent("kkPaw.app", isDirectory: true)
-        if fm.fileExists(atPath: direct.path) {
+        if fm.fileExists(atPath: direct.path) && isSafeAppBundle(direct, inside: directory) {
             return direct
         }
 
         guard let enumerator = fm.enumerator(
             at: directory,
-            includingPropertiesForKeys: [.isDirectoryKey],
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
             options: [.skipsHiddenFiles]
         ) else {
             return nil
@@ -1161,8 +1272,14 @@ final class UpdateManager {
 
         var fallbackApp: URL?
         for case let url as URL in enumerator {
+            if let values = try? url.resourceValues(forKeys: [.isSymbolicLinkKey]),
+               values.isSymbolicLink == true {
+                enumerator.skipDescendants()
+                continue
+            }
             guard url.pathExtension.lowercased() == "app" else { continue }
             enumerator.skipDescendants()
+            guard isSafeAppBundle(url, inside: directory) else { continue }
             if url.lastPathComponent.lowercased() == "kkpaw.app" {
                 return url
             }
@@ -1180,12 +1297,12 @@ final class UpdateManager {
 
         let errPipe = Pipe()
         process.standardError = errPipe
-        process.standardOutput = Pipe()
+        process.standardOutput = FileHandle.nullDevice
 
         do {
             try process.run()
-            process.waitUntilExit()
             let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
             let errText = String(data: errData, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return (process.terminationStatus, errText)
@@ -1218,7 +1335,7 @@ final class UpdateManager {
         }
     }
 
-    private func showUpdateInstalledAlert(version: String, appURL: URL) {
+    private func showUpdateInstalledAlert(version: String, appURL: URL, releasePageURL: URL) {
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.messageText = L10n.updateInstalledTitle(version)
@@ -1227,16 +1344,24 @@ final class UpdateManager {
         alert.addButton(withTitle: L10n.later)
         NSApp.activate(ignoringOtherApps: true)
         if alert.runModal() == .alertFirstButtonReturn {
-            relaunchApp(at: appURL)
+            relaunchApp(at: appURL, releasePageURL: releasePageURL)
         }
     }
 
-    private func relaunchApp(at appURL: URL) {
+    private func relaunchApp(at appURL: URL, releasePageURL: URL? = nil) {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: appURL, configuration: config) { _, _ in
+        NSWorkspace.shared.openApplication(at: appURL, configuration: config) { [weak self] _, error in
             DispatchQueue.main.async {
-                NSApp.terminate(nil)
+                if let error {
+                    guard let self else { return }
+                    self.showInstallErrorAlert(
+                        detail: error.localizedDescription,
+                        releasePageURL: releasePageURL ?? self.releasesPageURL
+                    )
+                } else {
+                    NSApp.terminate(nil)
+                }
             }
         }
     }
@@ -1264,6 +1389,7 @@ private final class UpdateAvailablePanel: NSPanel, NSWindowDelegate {
 
     private var notesHeightConstraint: NSLayoutConstraint?
     private var defaultsObserver: NSObjectProtocol?
+    private var lastAppliedLanguage: AppLanguage?
     private var handledAction = false
 
     init(
@@ -1418,6 +1544,8 @@ private final class UpdateAvailablePanel: NSPanel, NSWindowDelegate {
 
     func refreshLanguage() {
         let activeLang = AppLanguage.current
+        guard activeLang != lastAppliedLanguage else { return }
+        lastAppliedLanguage = activeLang
         let preferChinese = (activeLang == .zhHans || activeLang == .zhHant)
 
         titleLabel.stringValue = L10n.updateAvailableTitle(remoteVersion)

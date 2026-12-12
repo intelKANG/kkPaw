@@ -105,7 +105,7 @@ enum PhysicalKey: String, Hashable, CaseIterable {
         switch self {
         case .grave: return .escape
         case .forwardDelete: return .backspace
-        case .rightControl: return .fn
+        case .fn, .rightControl: return .rightOption
         case .f1: return .k1
         case .f2: return .k2
         case .f3: return .k3
@@ -128,7 +128,7 @@ enum PhysicalKey: String, Hashable, CaseIterable {
     /// viewer-right paw = cat's LEFT hand (WASD, Q-T, A-G, Z-B, Esc, 1-5, Tab, Caps, LShift).
     var prefersLeftPaw: Bool {
         switch self.visualKey {
-        case .escape, .k1, .k2, .k3, .k4, .k5, .k6,
+        case .escape, .k1, .k2, .k3, .k4, .k5,
              .tab, .q, .w, .e, .r, .t,
              .capsLock, .a, .s, .d, .f, .g,
              .leftShift, .z, .x, .c, .v, .b,
@@ -252,6 +252,7 @@ enum PhysicalKey: String, Hashable, CaseIterable {
         case 7: return .x
         case 8: return .c
         case 9: return .v
+        case 10: return .grave
         case 11: return .b
         case 12: return .q
         case 13: return .w
@@ -304,6 +305,7 @@ enum PhysicalKey: String, Hashable, CaseIterable {
         case 61: return .rightOption
         case 62: return .rightControl
         case 63: return .fn
+        case 65: return .period
         case 76: return .enter
         case 82: return .k0
         case 83: return .k1

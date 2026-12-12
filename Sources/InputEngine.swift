@@ -5,6 +5,7 @@ import IOKit
 import IOKit.hid
 import ApplicationServices
 import Carbon
+import Carbon.HIToolbox
 
 enum InputEngineStatus: String {
     case fullHardware = "硬件级全状态监听中 (HID + EventTap)"
@@ -114,7 +115,6 @@ final class InputEngine {
     private var keyboardMonitoringAllowed = false
     private var liveKeyboardTapVerified = false
     private var fastPollDeadline: CFTimeInterval = CACurrentMediaTime() + 90.0
-    private(set) var permissionRequestCount: Int = 0
     var isPermissionGuideVisible: Bool = false
 
     var status: InputEngineStatus {
@@ -166,6 +166,11 @@ final class InputEngine {
         notifyStatus()
 
         let wsCenter = NSWorkspace.shared.notificationCenter
+        for obs in workspaceObservers {
+            wsCenter.removeObserver(obs)
+        }
+        workspaceObservers.removeAll()
+
         let sleepNames: [NSNotification.Name] = [
             NSWorkspace.willSleepNotification,
             NSWorkspace.screensDidSleepNotification,
@@ -352,7 +357,6 @@ final class InputEngine {
 
     /// Request macOS Input Monitoring permission and open System Settings directly.
     func requestPermissionsAndOpenSettings() {
-        permissionRequestCount += 1
         fastPollDeadline = CACurrentMediaTime() + 120.0
         schedulePermissionCheckTimer(fast: true)
         CGRequestListenEventAccess()
@@ -770,6 +774,18 @@ final class InputEngine {
 
         IOHIDManagerSetDeviceMatchingMultiple(manager, matches as CFArray)
 
+        // Filter HID input values in the kernel so 125-1000Hz mouse X/Y/wheel reports
+        // NEVER wake up the main thread — only keyboard keys, Apple Fn, and mouse buttons pass through.
+        let inputMatches: [[String: Any]] = [
+            [kIOHIDElementUsagePageKey as String: kHIDPage_KeyboardOrKeypad],
+            [
+                kIOHIDElementUsagePageKey as String: 0xFF,
+                kIOHIDElementUsageKey as String: 0x03
+            ],
+            [kIOHIDElementUsagePageKey as String: kHIDPage_Button]
+        ]
+        IOHIDManagerSetInputValueMatchingMultiple(manager, inputMatches as CFArray)
+
         let context = Unmanaged.passUnretained(self).toOpaque()
         IOHIDManagerRegisterInputValueCallback(manager, { ctx, _, _, value in
             guard let ctx else { return }
@@ -789,7 +805,7 @@ final class InputEngine {
         hidManager = manager
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         let openResult = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
-        if openResult != kIOReturnNotPermitted {
+        if openResult == kIOReturnSuccess {
             self.isHIDActive = true
         } else {
             IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
@@ -808,6 +824,16 @@ final class InputEngine {
         recomputeUnifiedKeys()
     }
 
+    private func isSecureInputActive() -> Bool {
+        if IsSecureEventInputEnabled() {
+            if !activeKeys.isEmpty || !hidPressedKeys.isEmpty || !tapPressedKeys.isEmpty {
+                resetAllKeys()
+            }
+            return true
+        }
+        return false
+    }
+
     private func handleHIDValue(_ value: IOHIDValue) {
         let element = IOHIDValueGetElement(value)
         let usagePage = IOHIDElementGetUsagePage(element)
@@ -816,6 +842,7 @@ final class InputEngine {
 
         // Standard Keyboard / Keypad page (0x07)
         if usagePage == UInt32(kHIDPage_KeyboardOrKeypad) {
+            guard !isSecureInputActive() else { return }
             guard usage >= 0x04 else { return }
             if let key = PhysicalKey.fromHIDUsage(usage) {
                 setKeyState(key, isDown: intVal != 0, fromHID: true)
@@ -825,6 +852,7 @@ final class InputEngine {
 
         // Apple Built-in / Magic Keyboard Fn key (Apple Vendor Top Case page 0xFF, usage 0x03)
         if usagePage == 0xFF && usage == 0x03 {
+            guard !isSecureInputActive() else { return }
             setKeyState(.fn, isDown: intVal != 0, fromHID: true)
             return
         }
@@ -943,6 +971,10 @@ final class InputEngine {
             }
             reconcileStuckKeys(now: CACurrentMediaTime(), force: true)
             return
+        }
+
+        if type == .keyDown || type == .keyUp || type == .flagsChanged {
+            guard !isSecureInputActive() else { return }
         }
 
         switch type {
@@ -1097,6 +1129,7 @@ final class InputEngine {
             guard let self else { return event }
             switch event.type {
             case .keyDown, .keyUp, .flagsChanged:
+                guard !self.isSecureInputActive() else { return event }
                 if !self.isHIDActive && !self.isTapActive {
                     if event.type == .keyDown && !event.isARepeat {
                         if let key = PhysicalKey.fromCGKeyCode(event.keyCode) {

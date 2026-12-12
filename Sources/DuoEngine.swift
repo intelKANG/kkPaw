@@ -57,6 +57,14 @@ final class DuoEngine {
         return leftPhysics.isDeeplySettled
     }
 
+    var effectiveIdleSeconds: CGFloat {
+        CatSettings.shared.duoMode
+            ? min(leftPhysics.lastIdleSeconds, rightPhysics.lastIdleSeconds)
+            : leftPhysics.lastIdleSeconds
+    }
+
+    private var wasDuoMode: Bool = CatSettings.shared.duoMode
+
     // Internal interaction choreography state
     private var interactionElapsed: CGFloat = 0
     private var interactionDuration: CGFloat = 0
@@ -107,9 +115,6 @@ final class DuoEngine {
         left.duoRole = settings.duoMode ? .left : .solo
         left.soloSideSign = settings.duoMode ? -1.0 : 0.0
         left.phaseOffset = 0
-        left.applySettingsCoat(settings.coatTheme)
-        left.applySettingsHat(settings.hat)
-        left.applySettingsAccessory(settings.accessory)
         left.setAutonomousSoloPlayCooldown(CGFloat.random(in: 45.0...62.0))
         self.leftPhysics = left
 
@@ -117,11 +122,21 @@ final class DuoEngine {
         right.duoRole = .right
         right.soloSideSign = 1.0
         right.phaseOffset = 1.9
-        right.applySettingsCoat(settings.partnerCoatTheme)
-        right.applySettingsHat(settings.partnerHat)
-        right.applySettingsAccessory(settings.partnerAccessory)
         right.setAutonomousSoloPlayCooldown(CGFloat.random(in: 68.0...85.0))
         self.rightPhysics = right
+
+        syncWardrobe(from: settings)
+    }
+
+    private func syncWardrobe(from settings: CatSettings, includePartner: Bool = true) {
+        leftPhysics.applySettingsCoat(settings.coatTheme)
+        leftPhysics.applySettingsHat(settings.hat)
+        leftPhysics.applySettingsAccessory(settings.accessory)
+        if includePartner {
+            rightPhysics.applySettingsCoat(settings.partnerCoatTheme)
+            rightPhysics.applySettingsHat(settings.partnerHat)
+            rightPhysics.applySettingsAccessory(settings.partnerAccessory)
+        }
     }
 
     private func syncDuoSpacingOffsets(spacing S: CGFloat) {
@@ -281,9 +296,7 @@ final class DuoEngine {
             triggerRandomInteraction()
         } else {
             leftLastActiveTime = CACurrentMediaTime()
-            leftPhysics.applySettingsCoat(settings.coatTheme)
-            leftPhysics.applySettingsHat(settings.hat)
-            leftPhysics.applySettingsAccessory(settings.accessory)
+            syncWardrobe(from: settings, includePartner: false)
             leftPhysics.triggerSoloPlayInteraction()
         }
     }
@@ -297,9 +310,7 @@ final class DuoEngine {
     func triggerDuoSnackParty() {
         let now = CACurrentMediaTime()
         let settings = CatSettings.shared
-        leftPhysics.applySettingsCoat(settings.coatTheme)
-        leftPhysics.applySettingsHat(settings.hat)
-        leftPhysics.applySettingsAccessory(settings.accessory)
+        syncWardrobe(from: settings, includePartner: settings.duoMode)
         leftLastActiveTime = now
 
         guard settings.duoMode else {
@@ -309,9 +320,6 @@ final class DuoEngine {
             return
         }
 
-        rightPhysics.applySettingsCoat(settings.partnerCoatTheme)
-        rightPhysics.applySettingsHat(settings.partnerHat)
-        rightPhysics.applySettingsAccessory(settings.partnerAccessory)
         if interactionKind != .none {
             cancelActiveInteraction()
         }
@@ -324,12 +332,7 @@ final class DuoEngine {
     /// Deterministic helper to trigger a specific Duo interaction (used for QA & visual audits).
     func triggerInteraction(_ kind: DuoInteractionKind, instigatorIsLeft: Bool = true) {
         let settings = CatSettings.shared
-        leftPhysics.applySettingsCoat(settings.coatTheme)
-        rightPhysics.applySettingsCoat(settings.partnerCoatTheme)
-        leftPhysics.applySettingsHat(settings.hat)
-        rightPhysics.applySettingsHat(settings.partnerHat)
-        leftPhysics.applySettingsAccessory(settings.accessory)
-        rightPhysics.applySettingsAccessory(settings.partnerAccessory)
+        syncWardrobe(from: settings)
 
         guard kind != .none else {
             cancelActiveInteraction()
@@ -341,12 +344,7 @@ final class DuoEngine {
     func triggerInteraction(preferPartner: Bool? = nil) {
         let now = CACurrentMediaTime()
         let settings = CatSettings.shared
-        leftPhysics.applySettingsCoat(settings.coatTheme)
-        rightPhysics.applySettingsCoat(settings.partnerCoatTheme)
-        leftPhysics.applySettingsHat(settings.hat)
-        rightPhysics.applySettingsHat(settings.partnerHat)
-        leftPhysics.applySettingsAccessory(settings.accessory)
-        rightPhysics.applySettingsAccessory(settings.partnerAccessory)
+        syncWardrobe(from: settings)
 
         guard settings.duoMode else {
             leftPhysics.duoRole = .solo
@@ -447,8 +445,8 @@ final class DuoEngine {
         case .none:         interactionDuration = 0
         }
 
-        leftPhysics.wakeGently()
-        rightPhysics.wakeGently()
+        leftPhysics.wakeGently(allowWakeStretch: false)
+        rightPhysics.wakeGently(allowWakeStretch: false)
     }
 
     private func cancelActiveInteraction() {
@@ -484,10 +482,23 @@ final class DuoEngine {
     // MARK: - Simulation Step
 
     func step(dt rawDt: CGFloat, windowFrameInScreen: CGRect) {
-        let dt = min(rawDt, 1.0 / 25.0)
+        let dt = rawDt.isFinite ? max(0, min(rawDt, 1.0 / 25.0)) : 0
         let settings = CatSettings.shared
 
         guard settings.duoMode else {
+            if wasDuoMode {
+                wasDuoMode = false
+                leftPhysics.duoAssignedSpace = false
+                rightPhysics.duoAssignedSpace = false
+                rightPhysics.cancelSoloPlay()
+                rightPhysics.setDragging(false)
+                rightPhysics.keyGlow.removeAll()
+                rightPhysics.sparkles.removeAll()
+                rightPhysics.floatingKeycaps.removeAll()
+                rightPhysics.musicNotes.removeAll()
+                rightPhysics.isDuoInteractionActive = false
+                clearDuoOverrides(on: rightPhysics)
+            }
             if interactionKind != .none {
                 cancelActiveInteraction()
             }
@@ -500,14 +511,22 @@ final class DuoEngine {
             leftPhysics.allowAutonomousSoloPlay = true
             leftPhysics.duoKeyOffsetX = nil
             leftPhysics.duoWorldOffsetX = nil
-            leftPhysics.applySettingsCoat(settings.coatTheme)
-            leftPhysics.applySettingsHat(settings.hat)
-            leftPhysics.applySettingsAccessory(settings.accessory)
+            syncWardrobe(from: settings, includePartner: false)
             leftPhysics.isDuoInteractionActive = false
             clearDuoOverrides(on: leftPhysics)
             leftPhysics.step(dt: dt, windowFrameInScreen: windowFrameInScreen, pollGlobalMouse: true)
             stepChristmasStage(dt: dt, windowFrameInScreen: windowFrameInScreen)
             return
+        }
+
+        let now = CACurrentMediaTime()
+        if !wasDuoMode {
+            wasDuoMode = true
+            rightLastActiveTime = now
+            rightPhysics.wakeGently(allowWakeStretch: false)
+            rightPhysics.lieIntensity.target = 0
+            rightPhysics.lieIntensity.value = 0
+            rightPhysics.lieIntensity.velocity = 0
         }
 
         let S = settings.duoSpacing.points
@@ -516,12 +535,7 @@ final class DuoEngine {
         leftPhysics.soloSideSign = -1.0
         rightPhysics.soloSideSign = 1.0
         syncDuoSpacingOffsets(spacing: S)
-        leftPhysics.applySettingsCoat(settings.coatTheme)
-        rightPhysics.applySettingsCoat(settings.partnerCoatTheme)
-        leftPhysics.applySettingsHat(settings.hat)
-        rightPhysics.applySettingsHat(settings.partnerHat)
-        leftPhysics.applySettingsAccessory(settings.accessory)
-        rightPhysics.applySettingsAccessory(settings.partnerAccessory)
+        syncWardrobe(from: settings)
 
         let currentFreq = settings.duoFrequency
         if currentFreq != lastObservedFrequency {
@@ -530,7 +544,6 @@ final class DuoEngine {
         }
 
         let engine = InputEngine.shared
-        let now = CACurrentMediaTime()
 
         // Clear space assignment once space is released
         if !engine.activeKeys.contains(.space) {
@@ -558,6 +571,7 @@ final class DuoEngine {
                     nextAutoInteractionTimer = CGFloat.random(in: 8.0...15.0)
                 }
             } else if engine.activeKeys.isEmpty
+                && !CatSettings.isUnderSystemLoadPressure
                 && min(leftIdleSeconds, rightIdleSeconds) > 3.0
                 && leftPhysics.sleepiness < 0.45
                 && rightPhysics.sleepiness < 0.45 {
@@ -975,10 +989,6 @@ final class DuoEngine {
             rightPhysics.duoTailCurlBoost = tailCurlBoost
             leftPhysics.duoTailAgilityBoost = tailAgilityBoost
             rightPhysics.duoTailAgilityBoost = tailAgilityBoost
-            leftPhysics.tailCurl.target = tailCurlBoost
-            rightPhysics.tailCurl.target = tailCurlBoost
-            leftPhysics.tailAgility.target = max(leftPhysics.tailAgility.target, tailAgilityBoost)
-            rightPhysics.tailAgility.target = max(rightPhysics.tailAgility.target, tailAgilityBoost)
 
             if p >= 0.24 && syncTiltHeartsSpawned == 0 {
                 syncTiltHeartsSpawned = 1

@@ -7,21 +7,102 @@ enum NightCompanionCalendar {
     /// Debug / QA override to preview the late-night tea cup outside 23:00–05:00.
     static var debugForceVisible: Bool = false
 
+    private static let cacheLock = NSLock()
+    private static var cachedWindowResult: Bool?
+    private static var cachedWindowTimestamp: TimeInterval = 0
+    private static let cacheTTL: TimeInterval = 30.0
+
+    /// Clears the cached 30-second late-night window evaluation (e.g. on wake/midnight/timezone change).
+    static func invalidateCache() {
+        cacheLock.lock()
+        cachedWindowResult = nil
+        cachedWindowTimestamp = 0
+        cacheLock.unlock()
+    }
+
+    private static func gregorianHour(for date: Date, preservingTimeZoneOf calendar: Calendar?) -> Int {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = calendar?.timeZone ?? .autoupdatingCurrent
+        return cal.component(.hour, from: date)
+    }
+
     /// Returns `true` during the cozy late-night desk window (23:00–05:00 local time) or when forced for previews.
-    static func isLateNightWindow(_ date: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> Bool {
+    static func isLateNightWindow(_ date: Date? = nil, calendar: Calendar? = nil) -> Bool {
         if debugForceVisible {
             return true
         }
-        let hour = calendar.component(.hour, from: date)
-        return hour >= 23 || hour < 5
+        if let explicitDate = date {
+            let hour = gregorianHour(for: explicitDate, preservingTimeZoneOf: calendar)
+            return hour >= 23 || hour < 5
+        }
+        if let explicitCalendar = calendar {
+            let hour = gregorianHour(for: Date(), preservingTimeZoneOf: explicitCalendar)
+            return hour >= 23 || hour < 5
+        }
+
+        let nowTs = CFAbsoluteTimeGetCurrent()
+        cacheLock.lock()
+        if let cached = cachedWindowResult, (nowTs - cachedWindowTimestamp) < cacheTTL {
+            cacheLock.unlock()
+            return cached
+        }
+        cacheLock.unlock()
+
+        let hour = gregorianHour(for: Date(), preservingTimeZoneOf: nil)
+        let result = hour >= 23 || hour < 5
+
+        cacheLock.lock()
+        cachedWindowResult = result
+        cachedWindowTimestamp = nowTs
+        cacheLock.unlock()
+        return result
     }
 }
 
 enum NightCompanionRenderer {
-    private static let rgbSpace = CGColorSpaceCreateDeviceRGB()
+    private static let rgbSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+
+    private static let haloGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [1.0, 0.80, 0.40, 0.25])!,
+            CGColor(colorSpace: rgbSpace, components: [1.0, 0.70, 0.28, 0.11])!,
+            CGColor(colorSpace: rgbSpace, components: [1.0, 0.62, 0.20, 0.0])!
+        ] as CFArray,
+        locations: [0.0, 0.48, 1.0]
+    )
+
+    private static let saucerGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.95, 0.91, 0.84, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.87, 0.81, 0.72, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.76, 0.68, 0.59, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 0.55, 1.0]
+    )
+
+    private static let cupGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.96, 0.92, 0.86, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.89, 0.83, 0.74, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.75, 0.67, 0.57, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 0.56, 1.0]
+    )
+
+    private static let teaGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.87, 0.56, 0.18, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.62, 0.31, 0.09, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 1.0]
+    )
 
     /// Late-night tea cup is shown only when enabled, Christmas decor is NOT active, and we are inside 23:00–05:00.
-    static func isVisible(settings: CatSettings = .shared, now: Date = Date()) -> Bool {
+    static func isVisible(settings: CatSettings = .shared, now: Date? = nil) -> Bool {
         settings.nightCompanionEnabled
             && !settings.effectiveChristmasActive
             && NightCompanionCalendar.isLateNightWindow(now)
@@ -68,12 +149,7 @@ enum NightCompanionRenderer {
 
         // 1. Soft warm amber desk-lamp ambient glow halo (kept inside x <= 358.5 to avoid right-edge clip)
         let haloCenter = CGPoint(x: cx - 1.5, y: baseY - 11.0)
-        let haloColors = [
-            CGColor(colorSpace: rgbSpace, components: [1.0, 0.80, 0.40, 0.25])!,
-            CGColor(colorSpace: rgbSpace, components: [1.0, 0.70, 0.28, 0.11])!,
-            CGColor(colorSpace: rgbSpace, components: [1.0, 0.62, 0.20, 0.0])!
-        ] as CFArray
-        if let haloGrad = CGGradient(colorsSpace: rgbSpace, colors: haloColors, locations: [0.0, 0.48, 1.0]) {
+        if let haloGrad = haloGradient {
             ctx.drawRadialGradient(
                 haloGrad,
                 startCenter: haloCenter,
@@ -96,12 +172,7 @@ enum NightCompanionRenderer {
         ctx.saveGState()
         ctx.addEllipse(in: saucerRect)
         ctx.clip()
-        let saucerColors = [
-            CGColor(colorSpace: rgbSpace, components: [0.95, 0.91, 0.84, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.87, 0.81, 0.72, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.76, 0.68, 0.59, 1.0])!
-        ] as CFArray
-        if let saucerGrad = CGGradient(colorsSpace: rgbSpace, colors: saucerColors, locations: [0.0, 0.55, 1.0]) {
+        if let saucerGrad = saucerGradient {
             ctx.drawLinearGradient(
                 saucerGrad,
                 start: CGPoint(x: saucerRect.minX, y: saucerRect.midY),
@@ -164,12 +235,7 @@ enum NightCompanionRenderer {
         ctx.addPath(cupPath)
         ctx.clip()
 
-        let cupColors = [
-            CGColor(colorSpace: rgbSpace, components: [0.96, 0.92, 0.86, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.89, 0.83, 0.74, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.75, 0.67, 0.57, 1.0])!
-        ] as CFArray
-        if let cupGrad = CGGradient(colorsSpace: rgbSpace, colors: cupColors, locations: [0.0, 0.56, 1.0]) {
+        if let cupGrad = cupGradient {
             ctx.drawLinearGradient(
                 cupGrad,
                 start: CGPoint(x: cx - topHalfW, y: midY),
@@ -229,11 +295,7 @@ enum NightCompanionRenderer {
         ctx.saveGState()
         ctx.addEllipse(in: teaRect)
         ctx.clip()
-        let teaColors = [
-            CGColor(colorSpace: rgbSpace, components: [0.87, 0.56, 0.18, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.62, 0.31, 0.09, 1.0])!
-        ] as CFArray
-        if let teaGrad = CGGradient(colorsSpace: rgbSpace, colors: teaColors, locations: [0.0, 1.0]) {
+        if let teaGrad = teaGradient {
             ctx.drawRadialGradient(
                 teaGrad,
                 startCenter: CGPoint(x: teaRect.midX - 2.2, y: teaRect.midY - 0.4),

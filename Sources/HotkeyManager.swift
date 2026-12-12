@@ -283,7 +283,7 @@ final class HotkeyManager {
             return
         }
         let code = d.object(forKey: Self.keyCodeKey) != nil
-            ? UInt16(d.integer(forKey: Self.keyCodeKey))
+            ? (UInt16(exactly: d.integer(forKey: Self.keyCodeKey)) ?? HotkeyCombo.defaultToggleVisibility.keyCode)
             : HotkeyCombo.defaultToggleVisibility.keyCode
         let modsRaw: UInt
         if let num = d.object(forKey: Self.modifiersKey) as? NSNumber {
@@ -310,21 +310,37 @@ final class HotkeyManager {
         }
     }
 
-    func setHotkey(_ combo: HotkeyCombo) {
-        currentHotkey = combo
-        saveToDefaults()
-        if !isSuspendedForRecording {
-            reregisterHotKey()
+    @discardableResult
+    func setHotkey(_ combo: HotkeyCombo?) -> Bool {
+        guard let combo else {
+            currentHotkey = nil
+            saveToDefaults()
+            unregisterHotKeyOnly()
+            return true
         }
+        let previous = currentHotkey
+        currentHotkey = combo
+        let registered = reregisterHotKey()
+        guard registered else {
+            currentHotkey = previous
+            if !isSuspendedForRecording {
+                _ = reregisterHotKey()
+            }
+            return false
+        }
+        saveToDefaults()
+        if isSuspendedForRecording {
+            unregisterHotKeyOnly()
+        }
+        return true
     }
 
     func clearHotkey() {
-        currentHotkey = nil
-        saveToDefaults()
-        unregisterHotKeyOnly()
+        setHotkey(nil)
     }
 
-    func resetToDefault() {
+    @discardableResult
+    func resetToDefault() -> Bool {
         setHotkey(.defaultToggleVisibility)
     }
 
@@ -335,13 +351,13 @@ final class HotkeyManager {
 
     func resumeAfterRecording() {
         isSuspendedForRecording = false
-        reregisterHotKey()
+        _ = reregisterHotKey()
     }
 
     func register() {
         installEventHandlerIfNeeded()
         if !isSuspendedForRecording {
-            reregisterHotKey()
+            _ = reregisterHotKey()
         }
     }
 
@@ -400,19 +416,27 @@ final class HotkeyManager {
         }
     }
 
-    private func reregisterHotKey() {
+    @discardableResult
+    private func reregisterHotKey() -> Bool {
         unregisterHotKeyOnly()
-        guard let combo = currentHotkey else { return }
+        guard let combo = currentHotkey else { return true }
         installEventHandlerIfNeeded()
         let hkID = EventHotKeyID(signature: Self.hotKeySignature, id: Self.hotKeyID)
-        RegisterEventHotKey(
+        var newRef: EventHotKeyRef?
+        let status = RegisterEventHotKey(
             UInt32(combo.keyCode),
             combo.carbonModifiers,
             hkID,
             GetApplicationEventTarget(),
             0,
-            &hotKeyRef
+            &newRef
         )
+        if status == noErr, let newRef {
+            hotKeyRef = newRef
+            return true
+        }
+        hotKeyRef = nil
+        return false
     }
 
     fileprivate func handleHotKeyPressed() {
@@ -433,6 +457,28 @@ final class HotkeyRecorderPanel: NSPanel, NSWindowDelegate {
 
     private var keyMonitor: Any?
     private var isFinishing = false
+    private var presentGeneration: UInt64 = 0
+
+    private static var localizedConflictMessage: String {
+        switch AppLanguage.current {
+        case .en, .auto:
+            return "Shortcut unavailable or in use by another app"
+        case .zhHans:
+            return "快捷键已被系统或其他应用占用，请更换"
+        case .zhHant:
+            return "快捷鍵已被系統或其他 App 佔用，請更換"
+        case .ja:
+            return "このショートカットは他のアプリで使用中です"
+        case .ko:
+            return "이 단축키는 이미 다른 앱에서 사용 중입니다"
+        case .es:
+            return "Atajo en uso por otra app, prueba otro"
+        case .fr:
+            return "Raccourci déjà utilisé, essayez-en un autre"
+        case .de:
+            return "Kurzbefehl bereits belegt, bitte anderen wählen"
+        }
+    }
 
     init() {
         super.init(
@@ -520,6 +566,7 @@ final class HotkeyRecorderPanel: NSPanel, NSWindowDelegate {
     }
 
     func present() {
+        presentGeneration &+= 1
         isFinishing = false
         refreshCopy()
         HotkeyManager.shared.suspendForRecording()
@@ -566,15 +613,24 @@ final class HotkeyRecorderPanel: NSPanel, NSWindowDelegate {
         }
 
         let combo = HotkeyCombo(keyCode: code, modifiers: mods)
+        guard HotkeyManager.shared.setHotkey(combo) else {
+            shortcutLabel.stringValue = HotkeyManager.shared.currentHotkey?.displayString ?? L10n.hotkeyNone
+            promptLabel.stringValue = Self.localizedConflictMessage
+            promptLabel.textColor = .systemOrange
+            NSSound.beep()
+            return true
+        }
+
         isFinishing = true
         shortcutLabel.stringValue = combo.displayString
         promptLabel.stringValue = L10n.hotkeyRecorderSaved
         promptLabel.textColor = .systemGreen
-        HotkeyManager.shared.setHotkey(combo)
         removeKeyMonitor()
 
+        let gen = presentGeneration
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
-            self?.close()
+            guard let self, self.presentGeneration == gen else { return }
+            self.close()
         }
         return true
     }
@@ -586,8 +642,14 @@ final class HotkeyRecorderPanel: NSPanel, NSWindowDelegate {
     }
 
     @objc private func handleReset() {
+        guard HotkeyManager.shared.resetToDefault() else {
+            shortcutLabel.stringValue = HotkeyManager.shared.currentHotkey?.displayString ?? L10n.hotkeyNone
+            promptLabel.stringValue = Self.localizedConflictMessage
+            promptLabel.textColor = .systemOrange
+            NSSound.beep()
+            return
+        }
         isFinishing = true
-        HotkeyManager.shared.resetToDefault()
         close()
     }
 

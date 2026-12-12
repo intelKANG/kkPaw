@@ -105,6 +105,155 @@ enum LaunchAtLoginManager {
     }
 }
 
+enum VectorIcons {
+    private static let speaker0: NSImage = makeSpeaker(level: 0)
+    private static let speaker1: NSImage = makeSpeaker(level: 1)
+    private static let speaker2: NSImage = makeSpeaker(level: 2)
+    private static let speaker3: NSImage = makeSpeaker(level: 3)
+    private static let cachedGlobe: NSImage = makeGlobe()
+    private static let cachedChevronUpDown: NSImage = makeChevronUpDown()
+    private static let cachedMenuBarRectangle: NSImage = makeMenuBarRectangle()
+
+    static func speaker(level: Int) -> NSImage {
+        switch level {
+        case ...0: return speaker0
+        case 1:    return speaker1
+        case 2:    return speaker2
+        default:   return speaker3
+        }
+    }
+
+    static func globe() -> NSImage { cachedGlobe }
+    static func chevronUpDown() -> NSImage { cachedChevronUpDown }
+    static func menuBarRectangle() -> NSImage { cachedMenuBarRectangle }
+
+    private static func makeTemplate(size: NSSize, draw: @escaping (CGContext, NSRect) -> Void) -> NSImage {
+        let img = NSImage(size: size, flipped: true) { rect in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.saveGState()
+            ctx.setAllowsAntialiasing(true)
+            ctx.setShouldAntialias(true)
+            NSColor.black.setFill()
+            NSColor.black.setStroke()
+            draw(ctx, rect)
+            ctx.restoreGState()
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
+
+    private static func makeSpeaker(level: Int) -> NSImage {
+        makeTemplate(size: NSSize(width: 16, height: 14)) { ctx, _ in
+            // Filled speaker body + cone
+            let body = CGMutablePath()
+            body.move(to: CGPoint(x: 1.5, y: 5.0))
+            body.addLine(to: CGPoint(x: 4.2, y: 5.0))
+            body.addLine(to: CGPoint(x: 7.4, y: 2.3))
+            body.addQuadCurve(to: CGPoint(x: 8.3, y: 2.9), control: CGPoint(x: 8.3, y: 2.0))
+            body.addLine(to: CGPoint(x: 8.3, y: 11.1))
+            body.addQuadCurve(to: CGPoint(x: 7.4, y: 11.7), control: CGPoint(x: 8.3, y: 12.0))
+            body.addLine(to: CGPoint(x: 4.2, y: 9.0))
+            body.addLine(to: CGPoint(x: 1.5, y: 9.0))
+            body.addQuadCurve(to: CGPoint(x: 1.0, y: 8.4), control: CGPoint(x: 1.0, y: 9.0))
+            body.addLine(to: CGPoint(x: 1.0, y: 5.6))
+            body.addQuadCurve(to: CGPoint(x: 1.5, y: 5.0), control: CGPoint(x: 1.0, y: 5.0))
+            body.closeSubpath()
+            ctx.addPath(body)
+            ctx.fillPath()
+
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+
+            if level <= 0 {
+                // Crisp X / muted slash to the right of speaker
+                ctx.setLineWidth(1.45)
+                ctx.move(to: CGPoint(x: 10.6, y: 4.7))
+                ctx.addLine(to: CGPoint(x: 14.6, y: 9.3))
+                ctx.move(to: CGPoint(x: 14.6, y: 4.7))
+                ctx.addLine(to: CGPoint(x: 10.6, y: 9.3))
+                ctx.strokePath()
+            } else {
+                ctx.setLineWidth(1.25)
+                let center = CGPoint(x: 7.8, y: 7.0)
+                let radii: [CGFloat] = [2.6, 4.7, 6.8]
+                let maxArcs = min(3, level)
+                for idx in 0..<maxArcs {
+                    ctx.addArc(
+                        center: center,
+                        radius: radii[idx],
+                        startAngle: -0.68,
+                        endAngle: 0.68,
+                        clockwise: false
+                    )
+                    ctx.strokePath()
+                }
+            }
+        }
+    }
+
+    private static func makeGlobe() -> NSImage {
+        makeTemplate(size: NSSize(width: 15, height: 15)) { ctx, _ in
+            let cx: CGFloat = 7.5
+            let cy: CGFloat = 7.5
+            let r: CGFloat = 5.8
+            ctx.setLineWidth(1.15)
+            ctx.strokeEllipse(in: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+            // Vertical meridian ellipse
+            ctx.strokeEllipse(in: CGRect(x: cx - r * 0.48, y: cy - r, width: r * 0.96, height: r * 2))
+            // Equator & subtle latitude lines clipped inside globe circle
+            ctx.saveGState()
+            ctx.addEllipse(in: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+            ctx.clip()
+            ctx.setLineWidth(1.05)
+            ctx.move(to: CGPoint(x: cx - r, y: cy))
+            ctx.addLine(to: CGPoint(x: cx + r, y: cy))
+            ctx.move(to: CGPoint(x: cx - r, y: cy - r * 0.52))
+            ctx.addLine(to: CGPoint(x: cx + r, y: cy - r * 0.52))
+            ctx.move(to: CGPoint(x: cx - r, y: cy + r * 0.52))
+            ctx.addLine(to: CGPoint(x: cx + r, y: cy + r * 0.52))
+            ctx.strokePath()
+            ctx.restoreGState()
+        }
+    }
+
+    private static func makeChevronUpDown() -> NSImage {
+        makeTemplate(size: NSSize(width: 11, height: 11)) { ctx, _ in
+            ctx.setLineWidth(1.45)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            // Up chevron
+            ctx.move(to: CGPoint(x: 2.6, y: 4.3))
+            ctx.addLine(to: CGPoint(x: 5.5, y: 1.7))
+            ctx.addLine(to: CGPoint(x: 8.4, y: 4.3))
+            // Down chevron
+            ctx.move(to: CGPoint(x: 2.6, y: 6.7))
+            ctx.addLine(to: CGPoint(x: 5.5, y: 9.3))
+            ctx.addLine(to: CGPoint(x: 8.4, y: 6.7))
+            ctx.strokePath()
+        }
+    }
+
+    private static func makeMenuBarRectangle() -> NSImage {
+        makeTemplate(size: NSSize(width: 16, height: 14)) { ctx, _ in
+            let outer = CGRect(x: 1.25, y: 1.75, width: 13.5, height: 10.5)
+            let outerPath = CGPath(roundedRect: outer, cornerWidth: 2.2, cornerHeight: 2.2, transform: nil)
+            ctx.setLineWidth(1.25)
+            ctx.addPath(outerPath)
+            ctx.strokePath()
+
+            // Top menu bar strip + subtle status dots
+            ctx.saveGState()
+            ctx.addPath(outerPath)
+            ctx.clip()
+            ctx.fill(CGRect(x: outer.minX, y: outer.minY, width: outer.width, height: 3.3))
+            ctx.restoreGState()
+
+            ctx.fillEllipse(in: CGRect(x: 11.4, y: 6.4, width: 1.7, height: 1.7))
+        }
+    }
+}
+
 private final class VolumePreviewSlider: NSSlider {
     var onTrackingEnded: (() -> Void)?
 
@@ -183,20 +332,17 @@ private final class SoundVolumeMenuSliderView: NSView {
         slider.doubleValue = volume
         percentLabel.stringValue = "\(pct)%"
 
-        let symbolName: String
+        let level: Int
         if pct == 0 {
-            symbolName = "speaker.slash.fill"
+            level = 0
         } else if pct < 40 {
-            symbolName = "speaker.wave.1.fill"
+            level = 1
         } else if pct < 80 {
-            symbolName = "speaker.wave.2.fill"
+            level = 2
         } else {
-            symbolName = "speaker.wave.3.fill"
+            level = 3
         }
-        if let icon = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) {
-            icon.isTemplate = true
-            muteButton.image = icon
-        }
+        muteButton.image = VectorIcons.speaker(level: level)
 
         for item in presetItems {
             if let preset = (item.representedObject as? NSNumber)?.doubleValue {
@@ -222,6 +368,8 @@ private final class SoundVolumeMenuSliderView: NSView {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private enum RenderCadence: Equatable {
         case paused
+        case idleDeep8
+        case idleEco12
         case idleSlow
         case active24
         case active30
@@ -229,31 +377,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         var interval: TimeInterval? {
             switch self {
-            case .paused:   return nil
-            case .idleSlow: return 1.0 / 15.0 // 15 FPS quiet awake idle slow breathing & gentle tail sway
-            case .active24: return 1.0 / 24.0 // 24 FPS cinema cadence for music vibing & distant cursor tracking
-            case .active30: return 1.0 / 30.0 // 30 FPS eco-mode direct interaction
-            case .active60: return 1.0 / 60.0 // 60 FPS silky-smooth direct interaction
+            case .paused:    return nil
+            case .idleDeep8: return 1.0 / 8.0  // 8 FPS quiet extended idle (>15s no input) for <1% CPU while waiting/rendering
+            case .idleEco12: return 1.0 / 12.0 // 12 FPS eco-mode quiet awake idle
+            case .idleSlow:  return 1.0 / 15.0 // 15 FPS standard quiet awake idle slow breathing & gentle tail sway
+            case .active24:  return 1.0 / 24.0 // 24 FPS cinema cadence for music vibing & distant cursor tracking
+            case .active30:  return 1.0 / 30.0 // 30 FPS eco-mode direct interaction
+            case .active60:  return 1.0 / 60.0 // 60 FPS silky-smooth direct interaction
             }
         }
 
         var tolerance: TimeInterval {
             switch self {
-            case .paused:   return 0
-            case .idleSlow: return 0.010      // Timer coalescing for ultra-low-power 15 FPS idle sway
-            case .active24: return 0.005      // Timer coalescing for 24 FPS cinema music/gaze cadence
-            case .active30: return 0.003
-            case .active60: return 0.0015
+            case .paused:    return 0
+            case .idleDeep8: return 0.025      // Coalesced timer for ultra-low-power 8 FPS extended idle
+            case .idleEco12: return 0.015      // Timer coalescing for ultra-low-power 12 FPS eco idle sway
+            case .idleSlow:  return 0.010      // Timer coalescing for 15 FPS standard idle sway
+            case .active24:  return 0.005      // Timer coalescing for 24 FPS cinema music/gaze cadence
+            case .active30:  return 0.003
+            case .active60:  return 0.0015
             }
         }
 
         var rank: Int {
             switch self {
-            case .paused:   return 0
-            case .idleSlow: return 1
-            case .active24: return 2
-            case .active30: return 3
-            case .active60: return 4
+            case .paused:    return 0
+            case .idleDeep8: return 1
+            case .idleEco12: return 1
+            case .idleSlow:  return 1
+            case .active24:  return 2
+            case .active30:  return 3
+            case .active60:  return 4
             }
         }
     }
@@ -264,6 +418,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hotkeyRecorderPanel: HotkeyRecorderPanel?
     private var renderTimer: Timer?
     private var currentCadence: RenderCadence = .paused
+    private let launchTime: CFTimeInterval = CACurrentMediaTime()
     private var lastFrameTime: CFTimeInterval = CACurrentMediaTime()
     private var lastRenderStepTime: CFTimeInterval = 0
     private var activeHoldUntil: CFTimeInterval = 0
@@ -279,10 +434,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isSessionActive = true
     private var isPetVisible = true
     private var isHandingOverToNewerCopy = false
+    private var isResettingTCC = false
     private var lastNightCompanionVisible = false
 
     private var currentAppVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.8.0"
+    }
+
+    private var currentAppBuild: String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
     }
 
     private var isEnvironmentAsleep: Bool {
@@ -293,7 +453,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         CatSettings.shared.highFrameRate ? .active60 : .active30
     }
 
+    private var preferredIdleCadence: RenderCadence {
+        CatSettings.shared.highFrameRate ? .idleSlow : .idleEco12
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        URLCache.shared = URLCache(memoryCapacity: 0, diskCapacity: 0, diskPath: nil)
         NSApp.setActivationPolicy(.accessory)
         if resolveDuplicateRunningCopies() { return }
 
@@ -500,8 +665,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         for other in others {
             guard let otherURL = other.bundleURL?.standardizedFileURL, otherURL != myURL,
-                  let otherVersion = Self.shortVersion(ofAppAt: otherURL) else { continue }
-            if isVersion(otherVersion, newerThan: currentAppVersion) {
+                  let otherInfo = Self.bundleVersionInfo(ofAppAt: otherURL) else { continue }
+            if isVersion(
+                otherInfo.short,
+                build: otherInfo.build,
+                newerThan: currentAppVersion,
+                build: currentAppBuild
+            ) {
                 isHandingOverToNewerCopy = true
                 _ = other.activate(options: [])
                 NSApp.terminate(nil)
@@ -517,13 +687,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return false
     }
 
-    private static func shortVersion(ofAppAt url: URL) -> String? {
+    private static func bundleVersionInfo(ofAppAt url: URL) -> (short: String, build: String)? {
         let plistURL = url.appendingPathComponent("Contents/Info.plist")
-        guard let dict = NSDictionary(contentsOf: plistURL) as? [String: Any] else { return nil }
-        return dict["CFBundleShortVersionString"] as? String
+        guard let dict = NSDictionary(contentsOf: plistURL) as? [String: Any],
+              let short = dict["CFBundleShortVersionString"] as? String else { return nil }
+        let build = (dict["CFBundleVersion"] as? String) ?? "0"
+        return (short, build)
     }
 
-    private func isVersion(_ lhs: String, newerThan rhs: String) -> Bool {
+    private func compareVersionStrings(_ lhs: String, _ rhs: String) -> Int {
         func parse(_ v: String) -> [Int] {
             let trimmed = v.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
             return trimmed.split(separator: ".").map { Int($0.prefix(while: { $0.isNumber })) ?? 0 }
@@ -534,9 +706,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for i in 0..<count {
             let va = i < a.count ? a[i] : 0
             let vb = i < b.count ? b[i] : 0
-            if va != vb { return va > vb }
+            if va != vb { return va > vb ? 1 : -1 }
         }
-        return false
+        return 0
+    }
+
+    private func isVersion(_ lhs: String, build lhsBuild: String, newerThan rhs: String, build rhsBuild: String) -> Bool {
+        let shortCmp = compareVersionStrings(lhs, rhs)
+        if shortCmp != 0 { return shortCmp > 0 }
+        return compareVersionStrings(lhsBuild, rhsBuild) > 0
     }
 
     // MARK: - Workspace Sleep / Space / Screen Observers
@@ -646,6 +824,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshChristmasSeasonIfNeeded(forceIconRefresh: Bool = false) {
+        NightCompanionCalendar.invalidateCache()
         let settings = CatSettings.shared
         let wasActive = settings.effectiveChristmasActive
         let calendarChanged = settings.refreshSeasonalState()
@@ -729,7 +908,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 } else {
                     lastFrameTime = now
                     overlayWindow.catView.needsDisplay = true
-                    overlayWindow.catView.updateHoverAndClickThrough()
+                    overlayWindow.catView.updateHoverAndClickThrough(force: true)
                     if wakeOnUnhide {
                         wakeRenderLoopIfNeeded(forceActive: true)
                     }
@@ -740,7 +919,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             overlayWindow.applyEffectiveOpacity(hiddenByFullscreen: false)
             lastFrameTime = now
             overlayWindow.catView.needsDisplay = true
-            overlayWindow.catView.updateHoverAndClickThrough()
+            overlayWindow.catView.updateHoverAndClickThrough(force: true)
             if wakeOnUnhide {
                 wakeRenderLoopIfNeeded(forceActive: true)
             }
@@ -787,7 +966,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let hasDirectInput = (now - lastDirectInput) < 0.65
             || !input.activeKeys.isEmpty
             || input.leftMouseDown || input.rightMouseDown || input.middleMouseDown || input.otherMouseDown
-        let mouseNearPet = overlayWindow.frame.insetBy(dx: -40, dy: -40).contains(NSEvent.mouseLocation)
+        let mouseRecentlyMoved = (now - input.lastMouseMoveTime) < 0.45
+        let mouseNearPet = (mouseRecentlyMoved || overlayWindow.catView.isCursorInsideWindow)
+            && overlayWindow.frame.insetBy(dx: -40, dy: -40).contains(NSEvent.mouseLocation)
         let mouseFast = hypot(input.mouseVelocity.dx, input.mouseVelocity.dy) > 1500
 
         let duo = overlayWindow.catView.duoEngine
@@ -795,8 +976,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             || (CatSettings.shared.duoMode && duo.rightPhysics.accessoryJigglePhase > 0.01)
 
         let wasPaused = (currentCadence == .paused)
-        let wasIdleSlow = (currentCadence == .idleSlow)
-        let mouseRecentlyMoved = (now - input.lastMouseMoveTime) < 0.45
+        let wasIdleSlow = (currentCadence == .idleSlow || currentCadence == .idleEco12 || currentCadence == .idleDeep8)
         let needsFast = forceActive || hasDirectInput || mouseNearPet || mouseFast || accessoryJiggling
         let shouldPromote = needsFast || wasPaused || wasIdleSlow || mouseRecentlyMoved
 
@@ -807,7 +987,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let target: RenderCadence
         if accessoryJiggling {
             activeHoldUntil = max(activeHoldUntil, now + 0.50)
-            target = .active60
+            target = preferredActiveCadence
         } else if needsFast {
             activeHoldUntil = max(activeHoldUntil, now + 0.50)
             target = preferredActiveCadence
@@ -815,70 +995,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             target = .active24
         }
 
+        let prevCadence = currentCadence
         let prevFrameTime = lastFrameTime
         if target.rank > currentCadence.rank {
             applyCadence(target)
         }
 
-        // Render an immediate zero-latency frame when waking from .paused or .idleSlow
-        if (wasPaused || wasIdleSlow || forceActive) && (now - lastRenderStepTime >= 0.006) {
+        // Render an immediate zero-latency frame ONLY when waking from a slower/paused cadence,
+        // or when a full target frame interval has nearly elapsed (never over-clocking >60 FPS / >30 FPS!).
+        let targetInterval = target.interval ?? (1.0 / 60.0)
+        let wakingFromSlower = wasPaused || wasIdleSlow || (target.rank > prevCadence.rank)
+        if (wakingFromSlower && (now - lastRenderStepTime >= 0.006))
+            || (forceActive && (now - lastRenderStepTime >= targetInterval * 0.90)) {
             lastFrameTime = wasPaused ? (now - (1.0 / 60.0)) : max(now - (1.0 / 30.0), prevFrameTime)
             renderTick()
         }
     }
 
     private func renderTick() {
-        let now = CACurrentMediaTime()
+        autoreleasepool {
+            let now = CACurrentMediaTime()
 
-        guard isPetVisible, !isEnvironmentAsleep else {
-            applyCadence(.paused)
-            return
-        }
-
-        // Lightweight 3.0s fallback check ONLY when Fullscreen Auto-Hide is explicitly enabled
-        if CatSettings.shared.autoHideFullscreen && (now - lastFullscreenCheckTime >= 3.0) {
-            refreshFullscreenAutoHide(now: now, wakeOnUnhide: false)
-        }
-        if hiddenByFullscreen {
-            applyCadence(.paused)
-            return
-        }
-
-        let totalDt = max(0, min(CGFloat(now - lastFrameTime), 0.25))
-        lastFrameTime = now
-        lastRenderStepTime = now
-
-        let view = overlayWindow.catView
-        let duo = view.duoEngine
-        let physics = duo.leftPhysics
-        let partner = duo.rightPhysics
-        let isDuo = CatSettings.shared.duoMode
-        let windowFrame = overlayWindow.frame
-        let wasBlinking = physics.isBlinking || (isDuo && partner.isBlinking)
-        let wasYawning = physics.isYawning || (isDuo && partner.isYawning)
-
-        // Single-step up to 50ms so 24 FPS (~41.7ms + tolerance) runs 1 physics step per frame;
-        // split larger intervals (e.g. 15 FPS = 66.7ms) into equal <= 40ms sub-steps for accurate real-time sleep/breathing.
-        if totalDt <= 0.050 {
-            duo.step(dt: max(totalDt, 1.0 / 240.0), windowFrameInScreen: windowFrame)
-        } else {
-            let steps = max(2, Int(ceil(totalDt / 0.040)))
-            let chunk = totalDt / CGFloat(steps)
-            for _ in 0..<steps {
-                duo.step(dt: chunk, windowFrameInScreen: windowFrame)
+            guard isPetVisible, !isEnvironmentAsleep else {
+                applyCadence(.paused)
+                return
             }
+
+            // Lightweight 8.0s fallback check for borderless fullscreen ONLY when Fullscreen Auto-Hide is enabled
+            // (native macOS fullscreen & app/space switches already trigger immediately via workspace observers)
+            if CatSettings.shared.autoHideFullscreen && (now - lastFullscreenCheckTime >= 8.0) {
+                refreshFullscreenAutoHide(now: now, wakeOnUnhide: false)
+            }
+            if hiddenByFullscreen {
+                applyCadence(.paused)
+                return
+            }
+
+            let totalDt = max(0, min(CGFloat(now - lastFrameTime), 0.25))
+            lastFrameTime = now
+            lastRenderStepTime = now
+
+            let view = overlayWindow.catView
+            let duo = view.duoEngine
+            let physics = duo.leftPhysics
+            let partner = duo.rightPhysics
+            let isDuo = CatSettings.shared.duoMode
+            let windowFrame = overlayWindow.frame
+            let wasBlinking = physics.isBlinking || (isDuo && partner.isBlinking)
+            let wasYawning = physics.isYawning || (isDuo && partner.isYawning)
+
+            // Single-step up to 50ms so 24 FPS (~41.7ms + tolerance) runs 1 physics step per frame;
+            // split larger intervals (e.g. 12 FPS = 83.3ms) into equal <= 40ms sub-steps for accurate real-time sleep/breathing.
+            if totalDt <= 0.050 {
+                duo.step(dt: max(totalDt, 1.0 / 240.0), windowFrameInScreen: windowFrame)
+            } else {
+                let steps = max(2, Int(ceil(totalDt / 0.040)))
+                let chunk = totalDt / CGFloat(steps)
+                for _ in 0..<steps {
+                    duo.step(dt: chunk, windowFrameInScreen: windowFrame)
+                }
+            }
+
+            syncPurrAudio()
+
+            view.updateHoverAndClickThrough()
+
+            if view.poseNeedsDisplay() {
+                view.needsDisplay = true
+            }
+
+            let nextCadence = computeDesiredCadence(now: now, wasBlinking: wasBlinking, wasYawning: wasYawning)
+            applyCadence(nextCadence)
         }
-
-        syncPurrAudio()
-
-        view.updateHoverAndClickThrough()
-
-        if view.poseNeedsDisplay() {
-            view.needsDisplay = true
-        }
-
-        let nextCadence = computeDesiredCadence(now: now, wasBlinking: wasBlinking, wasYawning: wasYawning)
-        applyCadence(nextCadence)
     }
 
     static func calmPurrIntensity(
@@ -938,7 +1126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             || (settings.duoMode && partner.blepAmount > 0.01)
         let nightSteamAlpha = NightCompanionRenderer.isVisible(settings: settings)
             ? NightCompanionRenderer.effectiveNightSteamAlpha(
-                idleSeconds: physics.lastIdleSeconds,
+                idleSeconds: duo.effectiveIdleSeconds,
                 isDeeplySettled: duo.isDeeplySettled
             )
             : 0
@@ -976,7 +1164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         )
 
         if accessoryJiggling {
-            return .active60
+            return preferredActiveCadence
         }
 
         let christmasBurstActive =
@@ -1013,9 +1201,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return preferredActiveCadence
         }
 
-        // Music vibing, distant cursor tracking, warm late-night steam, and active Christmas sky/star/gift moments run at 24 FPS;
-        // quiet awake idle (including calm snowfall/garland) runs at .idleSlow (15 FPS);
-        // deep sleep drops to .paused (0 Hz).
+        // Music vibing, distant cursor tracking, warm late-night steam (while recently active), and active Christmas moments run at 24 FPS;
+        // short quiet idle runs at 15/12 FPS; extended idle (>15s no input, or >5s under thermal/power load) steps down to 8 FPS;
+        // deep sleep drops to .paused (0 Hz / 0% CPU).
+        let lastAnyInput = max(lastDirectInput, input.lastMouseMoveTime)
+        let idleSinceInput = max(0, now - (lastAnyInput > 0 ? lastAnyInput : launchTime))
         let christmasHighlight = (settings.effectiveChristmasActive && (
             christmasStage.activeSkyTargetInCanvas != nil
             || christmasStage.starCelebrateTimer > 0
@@ -1023,11 +1213,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             || christmasStage.giftPhase == .waitingUnopened
             || christmasStage.giftPhase == .pouncedOnce
             || christmasStage.giftBannerTimer > 0
-        if duo.isMusicVibing || mouseMoving || christmasHighlight || nightSteamActive {
+        if duo.isMusicVibing || mouseMoving || christmasHighlight || (nightSteamActive && idleSinceInput < 15.0) {
             return .active24
         }
 
-        return .idleSlow
+        let deepIdleThreshold: CFTimeInterval = CatSettings.isUnderSystemLoadPressure ? 5.0 : 15.0
+        if idleSinceInput >= deepIdleThreshold {
+            return .idleDeep8
+        }
+
+        return preferredIdleCadence
     }
 
     // MARK: - Menu Bar Icon & Menus
@@ -1517,20 +1712,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let christmasParent = NSMenuItem(title: christmasTitle, action: nil, keyEquivalent: "")
         christmasParent.submenu = christmasMenu
 
-        // MARK: Shared Submenu — Window (Compact; avoids duplicates in Context Menu)
+        // MARK: Shared Submenu — Window (Compact; always retains Resize & Flip)
         func makeWindowParent(includeQuickToggles: Bool) -> NSMenuItem {
             let windowMenu = NSMenu()
 
-            if includeQuickToggles {
-                let winEditItem = NSMenuItem(
-                    title: L10n.resizeAndFlip,
-                    action: #selector(toggleEditMode),
-                    keyEquivalent: ""
-                )
-                winEditItem.target = self
-                winEditItem.state = settings.isEditMode ? .on : .off
-                windowMenu.addItem(winEditItem)
-            }
+            let winEditItem = NSMenuItem(
+                title: L10n.resizeAndFlip,
+                action: #selector(toggleEditMode),
+                keyEquivalent: ""
+            )
+            winEditItem.target = self
+            winEditItem.state = settings.isEditMode ? .on : .off
+            windowMenu.addItem(winEditItem)
 
             let resetPosItem = NSMenuItem(
                 title: L10n.resetPosition,
@@ -1577,18 +1770,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
             let scaleSubmenu = NSMenu()
             let scaleOptions: [(String, Double)] = [
+                ("50%", 0.50),
                 ("75%", 0.75),
                 ("100%", 1.00),
                 ("125%", 1.25),
                 ("150%", 1.50)
             ]
+            var matchedPreset = false
             for (label, value) in scaleOptions {
+                let isMatch = abs(Double(settings.scale) - value) < 0.02
+                if isMatch { matchedPreset = true }
                 let item = NSMenuItem(title: label, action: #selector(selectScale(_:)), keyEquivalent: "")
                 item.target = self
                 item.representedObject = NSNumber(value: value)
-                item.state = (abs(Double(settings.scale) - value) < 0.02) ? .on : .off
+                item.state = isMatch ? .on : .off
                 scaleSubmenu.addItem(item)
             }
+            scaleSubmenu.addItem(.separator())
+            let currentPct = Int((Double(settings.scale) * 100.0).rounded())
+            let customScaleTitle = matchedPreset ? L10n.customScale : L10n.customScaleActive(currentPct)
+            let customScaleItem = NSMenuItem(
+                title: customScaleTitle,
+                action: #selector(toggleEditMode),
+                keyEquivalent: ""
+            )
+            customScaleItem.target = self
+            customScaleItem.state = (settings.isEditMode || !matchedPreset) ? .on : .off
+            scaleSubmenu.addItem(customScaleItem)
             let scaleParent = NSMenuItem(title: L10n.scale, action: nil, keyEquivalent: "")
             scaleParent.submenu = scaleSubmenu
             windowMenu.addItem(scaleParent)
@@ -1813,10 +2021,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             langMenu.addItem(item)
         }
         let langItem = NSMenuItem(title: L10n.language, action: nil, keyEquivalent: "")
-        if let globe = NSImage(systemSymbolName: "globe", accessibilityDescription: nil) {
-            globe.isTemplate = true
-            langItem.image = globe
-        }
+        langItem.image = VectorIcons.globe()
         langItem.submenu = langMenu
         settingsMenu.addItem(langItem)
 
@@ -1946,9 +2151,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             created.onResetStaleCache = { [weak self] in
                 self?.performTCCResetAndRelaunch()
             }
-            created.onRelaunchApp = { [weak self] in
-                self?.relaunchApp()
-            }
             permissionGuideWindow = created
             guide = created
         }
@@ -1960,15 +2162,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func performTCCResetAndRelaunch() {
-        _ = InputEngine.shared.resetStaleTCCPermission()
-        UserDefaults.standard.set(true, forKey: "kkPaw.AutoPromptListenEventOnce")
-        UserDefaults.standard.synchronize()
+        guard !isResettingTCC else { return }
+        isResettingTCC = true
         let bundleURL = Bundle.main.bundleURL
-        let config = NSWorkspace.OpenConfiguration()
-        config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { _, _ in
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = InputEngine.shared.resetStaleTCCPermission()
             DispatchQueue.main.async {
-                NSApp.terminate(nil)
+                UserDefaults.standard.set(true, forKey: "kkPaw.AutoPromptListenEventOnce")
+                UserDefaults.standard.synchronize()
+                let config = NSWorkspace.OpenConfiguration()
+                config.createsNewApplicationInstance = true
+                NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { _, _ in
+                    DispatchQueue.main.async {
+                        NSApp.terminate(nil)
+                    }
+                }
             }
         }
     }
@@ -1997,7 +2205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             lastFrameTime = CACurrentMediaTime()
             overlayWindow.catView.needsDisplay = true
             overlayWindow.orderFrontRegardless()
-            overlayWindow.catView.updateHoverAndClickThrough()
+            overlayWindow.catView.updateHoverAndClickThrough(force: true)
             wakeRenderLoopIfNeeded(forceActive: true)
         } else {
             CatSettings.shared.isEditMode = false
@@ -2011,16 +2219,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleLockPosition() {
         CatSettings.shared.lockPosition.toggle()
-        overlayWindow.catView.updateHoverAndClickThrough()
+        overlayWindow.catView.updateHoverAndClickThrough(force: true)
     }
 
     @objc private func toggleClickThrough() {
         CatSettings.shared.fullClickThrough.toggle()
-        overlayWindow.catView.updateHoverAndClickThrough()
+        overlayWindow.catView.updateHoverAndClickThrough(force: true)
     }
 
     @objc private func toggleEcoMode() {
         CatSettings.shared.highFrameRate.toggle()
+        let now = CACurrentMediaTime()
+        let view = overlayWindow.catView
+        let p = view.duoEngine.leftPhysics
+        let partner = view.duoEngine.rightPhysics
+        let isDuo = CatSettings.shared.duoMode
+        applyCadence(computeDesiredCadence(
+            now: now,
+            wasBlinking: p.isBlinking || (isDuo && partner.isBlinking),
+            wasYawning: p.isYawning || (isDuo && partner.isYawning)
+        ))
         wakeRenderLoopIfNeeded(forceActive: true)
     }
 
@@ -2154,7 +2372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             CatSettings.shared.isEditMode.toggle()
         }
         overlayWindow.catView.needsDisplay = true
-        overlayWindow.catView.updateHoverAndClickThrough()
+        overlayWindow.catView.updateHoverAndClickThrough(force: true)
         wakeRenderLoopIfNeeded(forceActive: true)
     }
 

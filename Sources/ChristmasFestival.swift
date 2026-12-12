@@ -14,14 +14,22 @@ enum ChristmasMode: String, CaseIterable {
 
 /// Calendar helper defining the automatic Dec 20–27 festival window and Dec 24–25 sleigh nights.
 enum HolidayCalendar {
-    static func isWithinChristmasWindow(_ date: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> Bool {
-        let comps = calendar.dateComponents([.month, .day], from: date)
+    private static func gregorianCalendar(preservingTimeZoneOf calendar: Calendar?) -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = calendar?.timeZone ?? .autoupdatingCurrent
+        return cal
+    }
+
+    static func isWithinChristmasWindow(_ date: Date = Date(), calendar: Calendar? = nil) -> Bool {
+        let cal = gregorianCalendar(preservingTimeZoneOf: calendar)
+        let comps = cal.dateComponents([.month, .day], from: date)
         guard let month = comps.month, let day = comps.day else { return false }
         return month == 12 && (20...27).contains(day)
     }
 
-    static func isChristmasEveOrDay(_ date: Date = Date(), calendar: Calendar = .autoupdatingCurrent) -> Bool {
-        let comps = calendar.dateComponents([.month, .day], from: date)
+    static func isChristmasEveOrDay(_ date: Date = Date(), calendar: Calendar? = nil) -> Bool {
+        let cal = gregorianCalendar(preservingTimeZoneOf: calendar)
+        let comps = cal.dateComponents([.month, .day], from: date)
         guard let month = comps.month, let day = comps.day else { return false }
         return month == 12 && (day == 24 || day == 25)
     }
@@ -29,7 +37,7 @@ enum HolidayCalendar {
     static func isChristmasActive(
         mode: ChristmasMode,
         now: Date = Date(),
-        calendar: Calendar = .autoupdatingCurrent
+        calendar: Calendar? = nil
     ) -> Bool {
         switch mode {
         case .on:   return true
@@ -254,6 +262,7 @@ final class ChristmasStageController {
     private var lastAwardedPrize: ChristmasGiftPrize? = nil
     private var lastCanvasWidth: CGFloat = 360.0
     private var lastKbOffsetX: CGFloat = 0.0
+    private var isEphemeralStateClean: Bool = true
 
     /// Quantized animation bucket used by desk-layer caching to avoid redundant redraws
     /// when Christmas decor is disabled or the companion is deeply asleep.
@@ -353,6 +362,7 @@ final class ChristmasStageController {
         let settings = CatSettings.shared
         if !settings.effectiveChristmasActive {
             if hasActiveGiftOrEffects {
+                isEphemeralStateClean = false
                 lastSettled = isDeeplySettled
                 let canvasWidth: CGFloat = isDuo ? (368.0 + duoSpacing) : 360.0
                 lastCanvasWidth = canvasWidth
@@ -368,12 +378,13 @@ final class ChristmasStageController {
                     }
                 }
                 stepTransientGiftEffects(dt: dt)
-            } else {
+            } else if !isEphemeralStateClean {
                 resetAllEphemeralState()
             }
             return
         }
 
+        isEphemeralStateClean = false
         lastSettled = isDeeplySettled
         let canvasWidth: CGFloat = isDuo ? (368.0 + duoSpacing) : 360.0
         lastCanvasWidth = canvasWidth
@@ -574,6 +585,7 @@ final class ChristmasStageController {
         let settings = CatSettings.shared
         guard settings.effectiveChristmasActive else { return }
 
+        isEphemeralStateClean = false
         idleSecondsSinceKey = 0
         typingGlowBoost = min(1.0, typingGlowBoost + 0.34)
 
@@ -615,12 +627,14 @@ final class ChristmasStageController {
 
     func recordCatShake(at worldPoint: CGPoint) {
         guard CatSettings.shared.effectiveChristmasActive else { return }
+        isEphemeralStateClean = false
         snowAccumulation = max(0, snowAccumulation - 0.45)
         spawnBurstCluster(at: worldPoint, count: 12, warmTint: true, speedRange: 24...72)
     }
 
     func spawnDuoSnowball(from start: CGPoint, to end: CGPoint, duration: CGFloat) {
         guard CatSettings.shared.effectiveChristmasActive else { return }
+        isEphemeralStateClean = false
         let safeDuration = max(0.25, duration)
         let dist = hypot(end.x - start.x, end.y - start.y)
         let arcHeight = max(22.0, min(54.0, dist * 0.28))
@@ -646,6 +660,7 @@ final class ChristmasStageController {
 
     func spawnInteractiveGift(settings: CatSettings = .shared) {
         _ = settings
+        isEphemeralStateClean = false
         giftPhase = .waitingUnopened
         activeGiftPrize = nil
         giftPhaseElapsed = 0
@@ -661,6 +676,7 @@ final class ChristmasStageController {
     @discardableResult
     func handleGiftOrKeepsakeClick(settings: CatSettings = .shared) -> GiftClickOutcome {
         guard giftPhase != .hidden else { return .none }
+        isEphemeralStateClean = false
         switch giftPhase {
         case .hidden:
             return .none
@@ -749,6 +765,7 @@ final class ChristmasStageController {
 
     /// Interactive tap reaction on the Mini Christmas Tree: ornament sparkle, star glow, spring sway & warm sparks!
     func handleMiniChristmasTreeClick() {
+        isEphemeralStateClean = false
         treeOrnamentStage = (treeOrnamentStage >= 5) ? 1 : (treeOrnamentStage + 1)
         starCelebrateTimer = max(starCelebrateTimer, 0.95)
         treeTapBounceTimer = 0.68
@@ -762,6 +779,7 @@ final class ChristmasStageController {
 
     /// Interactive tap reaction on the Hot Cocoa Mug: cozy porcelain clink tilt, candy-cane bob & right garland shimmy!
     func handleHotCocoaMugClick() {
+        isEphemeralStateClean = false
         mugTapBounceTimer = 0.64
         for i in 9..<Self.garlandBulbCount {
             bulbVel[i] = max(-4.0, min(4.0, bulbVel[i] + CGFloat.random(in: -1.6...1.6)))
@@ -863,6 +881,7 @@ final class ChristmasStageController {
             bulbSwing[i] = 0
             bulbVel[i] = 0
         }
+        isEphemeralStateClean = true
     }
 
     func hasVisibleOverlay(isDeeplySettled: Bool) -> Bool {
@@ -879,6 +898,7 @@ final class ChristmasStageController {
     }
 
     private func launchSkyEvent(_ kind: SkyEventKind, canvasWidth: CGFloat) {
+        isEphemeralStateClean = false
         let w = max(360.0, canvasWidth)
         let leftToRight = Bool.random()
         let yStart: CGFloat
@@ -945,6 +965,117 @@ final class ChristmasStageController {
 /// Pure CoreGraphics renderer + cached tiny `CGImage` snow sprites for Christmas festival visuals.
 enum ChristmasStageRenderer {
     private static let rgbSpace = CGColorSpaceCreateDeviceRGB()
+
+    // Hoisted constant CoreGraphics gradients (avoid per-frame CGGradient/CGColor allocations)
+    private static let pineTreeGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.16, 0.45, 0.27, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.07, 0.26, 0.15, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 1.0]
+    )
+
+    private static let cocoaMugGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.85, 0.18, 0.24, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.68, 0.10, 0.16, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.46, 0.06, 0.10, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 0.58, 1.0]
+    )
+
+    private static let giftBoxSideGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.70, 0.09, 0.15, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.54, 0.06, 0.11, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 1.0]
+    )
+
+    private static let giftBoxFrontGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.89, 0.17, 0.24, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.85, 0.14, 0.20, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.71, 0.09, 0.15, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 0.52, 1.0]
+    )
+
+    private static let shootingStarTailGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [1.00, 0.96, 0.78, 0.92])!,
+            CGColor(colorSpace: rgbSpace, components: [0.64, 0.88, 1.00, 0.45])!,
+            CGColor(colorSpace: rgbSpace, components: [0.55, 0.82, 1.00, 0.00])!
+        ] as CFArray,
+        locations: [0.0, 0.45, 1.0]
+    )
+
+    private static let nordicWoolGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.80, 0.17, 0.23, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.62, 0.10, 0.16, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 1.0]
+    )
+
+    private static let ornamentRubyGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [1.00, 0.46, 0.48, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.84, 0.12, 0.20, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.46, 0.04, 0.10, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 0.56, 1.0]
+    )
+
+    private static let tunaCanGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.92, 0.20, 0.26, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.76, 0.11, 0.17, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.58, 0.07, 0.12, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 0.55, 1.0]
+    )
+
+    private static let gingerbreadGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.80, 0.50, 0.24, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.66, 0.37, 0.16, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 1.0]
+    )
+
+    private static let snowGlobeDomeGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [0.34, 0.58, 0.82, 0.92])!,
+            CGColor(colorSpace: rgbSpace, components: [0.64, 0.84, 0.96, 0.92])!,
+            CGColor(colorSpace: rgbSpace, components: [0.92, 0.97, 1.00, 0.96])!
+        ] as CFArray,
+        locations: [0.0, 0.68, 1.0]
+    )
+
+    private static let goldenLuckyCatGradient: CGGradient? = CGGradient(
+        colorsSpace: rgbSpace,
+        colors: [
+            CGColor(colorSpace: rgbSpace, components: [1.00, 0.95, 0.58, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.98, 0.80, 0.24, 1.0])!,
+            CGColor(colorSpace: rgbSpace, components: [0.82, 0.56, 0.08, 1.0])!
+        ] as CFArray,
+        locations: [0.0, 0.52, 1.0]
+    )
+
+    private static let softGlowCacheLock = NSLock()
+    private static var softGlowGradientCache: [UInt32: CGGradient] = [:]
+    private static let maxSoftGlowCacheEntries = 64
 
     // Cached 32x32 soft warm-halo bokeh sprite (created once on first use)
     private static let warmHaloSprite: CGImage? = {
@@ -1144,11 +1275,7 @@ enum ChristmasStageRenderer {
             ctx.saveGState()
             ctx.addPath(bough)
             ctx.clip()
-            let pineColors = [
-                CGColor(colorSpace: rgbSpace, components: [0.16, 0.45, 0.27, 1.0])!,
-                CGColor(colorSpace: rgbSpace, components: [0.07, 0.26, 0.15, 1.0])!
-            ] as CFArray
-            if let grad = CGGradient(colorsSpace: rgbSpace, colors: pineColors, locations: [0.0, 1.0]) {
+            if let grad = pineTreeGradient {
                 ctx.drawLinearGradient(
                     grad,
                     start: CGPoint(x: baseX, y: tier.topY),
@@ -1357,12 +1484,7 @@ enum ChristmasStageRenderer {
         ctx.saveGState()
         ctx.addPath(bodyPath)
         ctx.clip()
-        let mugColors = [
-            CGColor(colorSpace: rgbSpace, components: [0.85, 0.18, 0.24, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.68, 0.10, 0.16, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.46, 0.06, 0.10, 1.0])!
-        ] as CFArray
-        if let grad = CGGradient(colorsSpace: rgbSpace, colors: mugColors, locations: [0.0, 0.58, 1.0]) {
+        if let grad = cocoaMugGradient {
             ctx.drawLinearGradient(
                 grad,
                 start: CGPoint(x: mugRect.minX, y: mugRect.midY),
@@ -2114,11 +2236,7 @@ enum ChristmasStageRenderer {
         ctx.saveGState()
         ctx.addPath(sidePath)
         ctx.clip()
-        let sideColors = [
-            CGColor(colorSpace: rgbSpace, components: [0.70, 0.09, 0.15, 1.0])!, // #B21726
-            CGColor(colorSpace: rgbSpace, components: [0.54, 0.06, 0.11, 1.0])!
-        ] as CFArray
-        if let grad = CGGradient(colorsSpace: rgbSpace, colors: sideColors, locations: [0.0, 1.0]) {
+        if let grad = giftBoxSideGradient {
             ctx.drawLinearGradient(
                 grad,
                 start: CGPoint(x: halfW, y: -boxH),
@@ -2161,12 +2279,7 @@ enum ChristmasStageRenderer {
         ctx.saveGState()
         ctx.addPath(frontPath)
         ctx.clip()
-        let frontColors = [
-            CGColor(colorSpace: rgbSpace, components: [0.89, 0.17, 0.24, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.85, 0.14, 0.20, 1.0])!, // #D92332
-            CGColor(colorSpace: rgbSpace, components: [0.71, 0.09, 0.15, 1.0])!
-        ] as CFArray
-        if let grad = CGGradient(colorsSpace: rgbSpace, colors: frontColors, locations: [0.0, 0.52, 1.0]) {
+        if let grad = giftBoxFrontGradient {
             ctx.drawLinearGradient(
                 grad,
                 start: CGPoint(x: -halfW, y: -boxH),
@@ -2490,12 +2603,7 @@ enum ChristmasStageRenderer {
             // Luminous ice-blue & gold comet tail
             let tailLen: CGFloat = 46.0
             let tailEnd = CGPoint(x: head.x - dir * tailLen, y: head.y - 6.0)
-            let tailColors = [
-                CGColor(colorSpace: rgbSpace, components: [1.00, 0.96, 0.78, 0.92])!,
-                CGColor(colorSpace: rgbSpace, components: [0.64, 0.88, 1.00, 0.45])!,
-                CGColor(colorSpace: rgbSpace, components: [0.55, 0.82, 1.00, 0.00])!
-            ] as CFArray
-            if let grad = CGGradient(colorsSpace: rgbSpace, colors: tailColors, locations: [0.0, 0.45, 1.0]) {
+            if let grad = shootingStarTailGradient {
                 ctx.saveGState()
                 let tailBand = CGMutablePath()
                 tailBand.move(to: CGPoint(x: head.x, y: head.y - 2.0))
@@ -2714,11 +2822,7 @@ enum ChristmasStageRenderer {
         ctx.addPath(blanket)
         ctx.clip()
 
-        let woolColors = [
-            CGColor(colorSpace: rgbSpace, components: [0.80, 0.17, 0.23, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.62, 0.10, 0.16, 1.0])!
-        ] as CFArray
-        if let grad = CGGradient(colorsSpace: rgbSpace, colors: woolColors, locations: [0.0, 1.0]) {
+        if let grad = nordicWoolGradient {
             ctx.drawLinearGradient(
                 grad,
                 start: CGPoint(x: 0, y: localShoulderTop),
@@ -3109,12 +3213,7 @@ enum ChristmasStageRenderer {
         ctx.addEllipse(in: ballRect)
         ctx.clip()
 
-        let rubyColors = [
-            CGColor(colorSpace: rgbSpace, components: [1.00, 0.46, 0.48, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.84, 0.12, 0.20, 1.0])!,
-            CGColor(colorSpace: rgbSpace, components: [0.46, 0.04, 0.10, 1.0])!
-        ] as CFArray
-        if let grad = CGGradient(colorsSpace: rgbSpace, colors: rubyColors, locations: [0.0, 0.56, 1.0]) {
+        if let grad = ornamentRubyGradient {
             ctx.drawRadialGradient(
                 grad,
                 startCenter: CGPoint(x: -4.2, y: -4.6),
@@ -3283,12 +3382,7 @@ enum ChristmasStageRenderer {
             ctx.saveGState()
             ctx.addPath(canPath)
             ctx.clip()
-            let canColors = [
-                CGColor(colorSpace: rgbSpace, components: [0.92, 0.20, 0.26, 1.0])!,
-                CGColor(colorSpace: rgbSpace, components: [0.76, 0.11, 0.17, 1.0])!,
-                CGColor(colorSpace: rgbSpace, components: [0.58, 0.07, 0.12, 1.0])!
-            ] as CFArray
-            if let grad = CGGradient(colorsSpace: rgbSpace, colors: canColors, locations: [0.0, 0.55, 1.0]) {
+            if let grad = tunaCanGradient {
                 ctx.drawLinearGradient(
                     grad,
                     start: CGPoint(x: canRect.minX, y: 0),
@@ -3421,11 +3515,7 @@ enum ChristmasStageRenderer {
             ctx.saveGState()
             ctx.addPath(cookieOutline)
             ctx.clip()
-            let gColors = [
-                CGColor(colorSpace: rgbSpace, components: [0.80, 0.50, 0.24, 1.0])!,
-                CGColor(colorSpace: rgbSpace, components: [0.66, 0.37, 0.16, 1.0])!
-            ] as CFArray
-            if let grad = CGGradient(colorsSpace: rgbSpace, colors: gColors, locations: [0.0, 1.0]) {
+            if let grad = gingerbreadGradient {
                 ctx.drawLinearGradient(grad, start: CGPoint(x: 0, y: -11), end: CGPoint(x: 0, y: 9), options: [])
             }
             ctx.restoreGState()
@@ -3513,12 +3603,7 @@ enum ChristmasStageRenderer {
             ctx.addEllipse(in: globeRect)
             ctx.clip()
             // Deep twilight crystal gradient inside dome
-            let domeColors = [
-                CGColor(colorSpace: rgbSpace, components: [0.34, 0.58, 0.82, 0.92])!,
-                CGColor(colorSpace: rgbSpace, components: [0.64, 0.84, 0.96, 0.92])!,
-                CGColor(colorSpace: rgbSpace, components: [0.92, 0.97, 1.00, 0.96])!
-            ] as CFArray
-            if let grad = CGGradient(colorsSpace: rgbSpace, colors: domeColors, locations: [0.0, 0.68, 1.0]) {
+            if let grad = snowGlobeDomeGradient {
                 ctx.drawLinearGradient(
                     grad,
                     start: CGPoint(x: 0, y: globeRect.minY),
@@ -3641,12 +3726,7 @@ enum ChristmasStageRenderer {
             ctx.saveGState()
             ctx.addEllipse(in: bodyRect)
             ctx.clip()
-            let goldColors = [
-                CGColor(colorSpace: rgbSpace, components: [1.00, 0.95, 0.58, 1.0])!,
-                CGColor(colorSpace: rgbSpace, components: [0.98, 0.80, 0.24, 1.0])!,
-                CGColor(colorSpace: rgbSpace, components: [0.82, 0.56, 0.08, 1.0])!
-            ] as CFArray
-            if let grad = CGGradient(colorsSpace: rgbSpace, colors: goldColors, locations: [0.0, 0.52, 1.0]) {
+            if let grad = goldenLuckyCatGradient {
                 ctx.drawLinearGradient(
                     grad,
                     start: CGPoint(x: -6, y: -8),
@@ -3711,11 +3791,42 @@ enum ChristmasStageRenderer {
         alpha: CGFloat
     ) {
         guard alpha > 0.005, radius > 0.5 else { return }
-        let colors = [
-            CGColor(colorSpace: rgbSpace, components: [r, g, b, alpha])!,
-            CGColor(colorSpace: rgbSpace, components: [r, g, b, 0.0])!
-        ] as CFArray
-        guard let grad = CGGradient(colorsSpace: rgbSpace, colors: colors, locations: [0.0, 1.0]) else { return }
+        let cr = max(0, min(1, r))
+        let cg = max(0, min(1, g))
+        let cb = max(0, min(1, b))
+        let ca = max(0, min(1, alpha))
+        // Quantize RGBA (alpha to 32 levels, RGB to 64 levels) so animated glows hit cache reliably
+        let qr = UInt32((cr * 63.0).rounded())
+        let qg = UInt32((cg * 63.0).rounded())
+        let qb = UInt32((cb * 63.0).rounded())
+        let qa = UInt32((ca * 31.0).rounded())
+        let cacheKey = (qr << 18) | (qg << 12) | (qb << 6) | qa
+
+        softGlowCacheLock.lock()
+        let cached = softGlowGradientCache[cacheKey]
+        softGlowCacheLock.unlock()
+
+        let grad: CGGradient
+        if let cached {
+            grad = cached
+        } else {
+            let rr = CGFloat(qr) / 63.0
+            let gg = CGFloat(qg) / 63.0
+            let bb = CGFloat(qb) / 63.0
+            let aa = CGFloat(qa) / 31.0
+            let colors = [
+                CGColor(colorSpace: rgbSpace, components: [rr, gg, bb, aa])!,
+                CGColor(colorSpace: rgbSpace, components: [rr, gg, bb, 0.0])!
+            ] as CFArray
+            guard let created = CGGradient(colorsSpace: rgbSpace, colors: colors, locations: [0.0, 1.0]) else { return }
+            softGlowCacheLock.lock()
+            if softGlowGradientCache.count >= maxSoftGlowCacheEntries {
+                softGlowGradientCache.removeAll(keepingCapacity: true)
+            }
+            softGlowGradientCache[cacheKey] = created
+            softGlowCacheLock.unlock()
+            grad = created
+        }
         ctx.drawRadialGradient(grad, startCenter: center, startRadius: 0.0, endCenter: center, endRadius: radius, options: [])
     }
 

@@ -1,4 +1,84 @@
 import Foundation
+import os.lock
+
+private final class AppLanguageCache {
+    static let shared = AppLanguageCache()
+
+    private let lock: UnsafeMutablePointer<os_unfair_lock> = {
+        let p = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1)
+        p.initialize(to: os_unfair_lock())
+        return p
+    }()
+    private var generation: UInt64 = 0
+    private var cachedSystemLanguage: AppLanguage?
+    private var cachedPrefRaw: String?
+    private var cachedResolved: AppLanguage?
+    private var localeObserver: NSObjectProtocol?
+
+    private init() {
+        localeObserver = NotificationCenter.default.addObserver(
+            forName: NSLocale.currentLocaleDidChangeNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.invalidate()
+        }
+    }
+
+    deinit {
+        if let obs = localeObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+        lock.deinitialize(count: 1)
+        lock.deallocate()
+    }
+
+    func invalidate() {
+        os_unfair_lock_lock(lock)
+        generation &+= 1
+        cachedSystemLanguage = nil
+        cachedPrefRaw = nil
+        cachedResolved = nil
+        os_unfair_lock_unlock(lock)
+    }
+
+    func systemLanguage(compute: () -> AppLanguage) -> AppLanguage {
+        os_unfair_lock_lock(lock)
+        if let cached = cachedSystemLanguage {
+            os_unfair_lock_unlock(lock)
+            return cached
+        }
+        let gen = generation
+        os_unfair_lock_unlock(lock)
+
+        let detected = compute()
+        os_unfair_lock_lock(lock)
+        if generation == gen {
+            cachedSystemLanguage = detected
+        }
+        os_unfair_lock_unlock(lock)
+        return detected
+    }
+
+    func current(raw: String, resolve: (String) -> AppLanguage) -> AppLanguage {
+        os_unfair_lock_lock(lock)
+        if cachedPrefRaw == raw, let cached = cachedResolved {
+            os_unfair_lock_unlock(lock)
+            return cached
+        }
+        let gen = generation
+        os_unfair_lock_unlock(lock)
+
+        let resolved = resolve(raw)
+        os_unfair_lock_lock(lock)
+        if generation == gen {
+            cachedPrefRaw = raw
+            cachedResolved = resolved
+        }
+        os_unfair_lock_unlock(lock)
+        return resolved
+    }
+}
 
 // MARK: - Supported Languages
 
@@ -72,21 +152,23 @@ enum AppLanguage: String, CaseIterable {
     }
 
     static func detectSystemLanguage() -> AppLanguage {
-        var candidates = Locale.preferredLanguages
-        if let globalLanguages = CFPreferencesCopyValue(
-            "AppleLanguages" as CFString,
-            kCFPreferencesAnyApplication,
-            kCFPreferencesCurrentUser,
-            kCFPreferencesAnyHost
-        ) as? [String] {
-            candidates.append(contentsOf: globalLanguages)
-        }
-        for candidate in candidates {
-            if let matched = matchLanguageTag(candidate) {
-                return matched
+        AppLanguageCache.shared.systemLanguage {
+            var candidates = Locale.preferredLanguages
+            if let globalLanguages = CFPreferencesCopyValue(
+                "AppleLanguages" as CFString,
+                kCFPreferencesAnyApplication,
+                kCFPreferencesCurrentUser,
+                kCFPreferencesAnyHost
+            ) as? [String] {
+                candidates.append(contentsOf: globalLanguages)
             }
+            for candidate in candidates {
+                if let matched = matchLanguageTag(candidate) {
+                    return matched
+                }
+            }
+            return .en
         }
-        return .en
     }
 
     static func resolve(_ raw: String) -> AppLanguage {
@@ -102,7 +184,9 @@ enum AppLanguage: String, CaseIterable {
 
     /// The active resolved concrete language (never returns `.auto`).
     static var current: AppLanguage {
-        resolve(CatSettings.shared.language)
+        AppLanguageCache.shared.current(raw: CatSettings.shared.language) { raw in
+            resolve(raw)
+        }
     }
 
     /// Active resolved language code string (e.g. `"en"`, `"zh-Hans"`, `"zh-Hant"`).
@@ -151,19 +235,6 @@ enum L10n {
     }
 
     // MARK: - Status Bar & Permission Alerts
-
-    static func statusSummary(keys: Int, pets: Int) -> String {
-        t(
-            en: "Today \(keys) keys · \(pets) pets",
-            zhHans: "今日 \(keys) 键 · 摸头 \(pets) 次",
-            zhHant: "今日 \(keys) 鍵 · 摸頭 \(pets) 次",
-            ja: "今日 \(keys) キー · なでなで \(pets) 回",
-            ko: "오늘 \(keys)키 · 쓰다듬기 \(pets)회",
-            es: "Hoy \(keys) teclas · \(pets) mimos",
-            fr: "Aujourd'hui \(keys) touches · \(pets) caresses",
-            de: "Heute \(keys) Tasten · \(pets)× gestreichelt"
-        )
-    }
 
     static var enableInputMonitoring: String {
         t(
@@ -654,10 +725,6 @@ enum L10n {
         }
     }
 
-    static func coatName(_ coat: CatCoatTheme) -> String {
-        buddyName(coat)
-    }
-
     static func compactBuddyName(_ coat: CatCoatTheme) -> String {
         let full = buddyName(coat)
         if let range = full.range(of: " · ") {
@@ -849,19 +916,6 @@ enum L10n {
 
     // MARK: - Appearance Submenu
 
-    static var appearance: String {
-        t(
-            en: "Appearance",
-            zhHans: "外观",
-            zhHant: "外觀",
-            ja: "外観",
-            ko: "외관",
-            es: "Apariencia",
-            fr: "Apparence",
-            de: "Aussehen"
-        )
-    }
-
     static var eyeColor: String {
         t(
             en: "Eye Color",
@@ -872,45 +926,6 @@ enum L10n {
             es: "Color de ojos",
             fr: "Couleur des yeux",
             de: "Augenfarbe"
-        )
-    }
-
-    static var leftEyeColor: String {
-        t(
-            en: "Left Eye Color",
-            zhHans: "左瞳色",
-            zhHant: "左瞳色",
-            ja: "左の瞳の色",
-            ko: "왼쪽 눈동자 색",
-            es: "Ojos (Izquierda)",
-            fr: "Yeux (Gauche)",
-            de: "Augenfarbe (Links)"
-        )
-    }
-
-    static var rightEyeColor: String {
-        t(
-            en: "Right Eye Color",
-            zhHans: "右瞳色",
-            zhHant: "右瞳色",
-            ja: "右の瞳の色",
-            ko: "오른쪽 눈동자 색",
-            es: "Ojos (Derecha)",
-            fr: "Yeux (Droite)",
-            de: "Augenfarbe (Rechts)"
-        )
-    }
-
-    static var accessoryMenu: String {
-        t(
-            en: "Accessories",
-            zhHans: "配饰",
-            zhHant: "配飾",
-            ja: "アクセサリー",
-            ko: "액세서리",
-            es: "Accesorios",
-            fr: "Accessoires",
-            de: "Accessoires"
         )
     }
 
@@ -1258,19 +1273,6 @@ enum L10n {
         )
     }
 
-    static var pointingPadMenu: String {
-        t(
-            en: "Pointing Pad",
-            zhHans: "指针设备",
-            zhHant: "指標裝置",
-            ja: "ポインティング",
-            ko: "포인팅 기기",
-            es: "Puntero",
-            fr: "Pavé / Souris",
-            de: "Zeigegerät"
-        )
-    }
-
     static func pointerPadName(_ mode: PointerPadMode) -> String {
         switch mode {
         case .auto:
@@ -1307,19 +1309,6 @@ enum L10n {
                 de: "Maus"
             )
         }
-    }
-
-    static var typingSoundMenu: String {
-        t(
-            en: "Typing Sound",
-            zhHans: "打字音效",
-            zhHant: "打字音效",
-            ja: "打鍵音",
-            ko: "타건음",
-            es: "Sonido de Teclas",
-            fr: "Son du Clavier",
-            de: "Tippgeräusch"
-        )
     }
 
     static func keySoundName(_ profile: KeySoundProfile) -> String {
@@ -1571,6 +1560,32 @@ enum L10n {
             es: "Escala",
             fr: "Échelle",
             de: "Skalierung"
+        )
+    }
+
+    static var customScale: String {
+        t(
+            en: "Custom Size…",
+            zhHans: "自定义大小…",
+            zhHant: "自訂大小…",
+            ja: "カスタムサイズ…",
+            ko: "사용자 지정 크기…",
+            es: "Tamaño personalizado…",
+            fr: "Taille personnalisée…",
+            de: "Eigene Größe…"
+        )
+    }
+
+    static func customScaleActive(_ percent: Int) -> String {
+        t(
+            en: "Custom Size (\(percent)%)…",
+            zhHans: "自定义大小 (\(percent)%)…",
+            zhHant: "自訂大小 (\(percent)%)…",
+            ja: "カスタムサイズ (\(percent)%)…",
+            ko: "사용자 지정 (\(percent)%)…",
+            es: "Personalizado (\(percent)%)…",
+            fr: "Personnalisée (\(percent)%)…",
+            de: "Eigene Größe (\(percent)%)…"
         )
     }
 
@@ -2552,19 +2567,6 @@ enum L10n {
         )
     }
 
-    static var typingAndPurrHeader: String {
-        t(
-            en: "Typing & Purr Sound",
-            zhHans: "打字与呼噜音效",
-            zhHant: "打字與呼嚕音效",
-            ja: "打鍵音・ゴロゴロ音",
-            ko: "타건음 및 골골송",
-            es: "Sonido de Teclas y Ronroneo",
-            fr: "Clavier & Ronronnement",
-            de: "Tipp- & Schnurrgeräusch"
-        )
-    }
-
     static var typingSoundSectionHeader: String {
         t(
             en: "Typing Sound",
@@ -2575,19 +2577,6 @@ enum L10n {
             es: "Sonido de Teclas",
             fr: "Son du Clavier",
             de: "Tippgeräusch"
-        )
-    }
-
-    static var catPurrSectionHeader: String {
-        t(
-            en: "Purr Sound",
-            zhHans: "呼噜音效",
-            zhHant: "呼嚕音效",
-            ja: "ゴロゴロ音",
-            ko: "골골송",
-            es: "Ronroneo",
-            fr: "Ronronnement",
-            de: "Schnurrgeräusch"
         )
     }
 
@@ -2717,19 +2706,6 @@ enum L10n {
             es: "Travesuras Navideñas",
             fr: "Scènes de Noël",
             de: "Weihnachtsspaß"
-        )
-    }
-
-    static var unwrapChristmasGiftNow: String {
-        t(
-            en: "Send a Christmas Gift!",
-            zhHans: "送一份圣诞盲盒！",
-            zhHant: "送一份聖誕盲盒！",
-            ja: "クリスマスギフトを贈る！",
-            ko: "크리스마스 선물 보내기!",
-            es: "¡Enviar un Regalo!",
-            fr: "Offrir un Cadeau !",
-            de: "Weihnachtsgeschenk senden!"
         )
     }
 
@@ -2914,19 +2890,6 @@ enum L10n {
         )
     }
 
-    static var welcomeStep1ModeLabel: String {
-        t(
-            en: "1. Companion Mode",
-            zhHans: "1. 选择陪伴数量",
-            zhHant: "1. 選擇陪伴數量",
-            ja: "1. パートナーの人数",
-            ko: "1. 함께할 마릿수",
-            es: "1. Modo de Compañía",
-            fr: "1. Mode de Compagnie",
-            de: "1. Begleitermodus"
-        )
-    }
-
     static var welcomeModeSoloTitle: String {
         t(
             en: "Solo",
@@ -2940,19 +2903,6 @@ enum L10n {
         )
     }
 
-    static var welcomeModeSoloDesc: String {
-        t(
-            en: "Solo desk buddy",
-            zhHans: "1 只伙伴专心陪你",
-            zhHant: "1 隻夥伴專心陪你",
-            ja: "1匹がそばで見守る",
-            ko: "1마리가 곁에서 함께",
-            es: "Un amigo fiel en tu mesa",
-            fr: "Un compagnon dédié",
-            de: "Ein treuer Begleiter"
-        )
-    }
-
     static var welcomeModeDuoTitle: String {
         t(
             en: "Duo Mode",
@@ -2963,32 +2913,6 @@ enum L10n {
             es: "2 Gatos",
             fr: "2 Chats",
             de: "2 Katzen"
-        )
-    }
-
-    static var welcomeModeDuoDesc: String {
-        t(
-            en: "Side-by-side duo",
-            zhHans: "2 只伙伴并肩互动",
-            zhHant: "2 隻夥伴並肩互動",
-            ja: "2匹が並んで楽しく交流",
-            ko: "2마리가 나란히 교감",
-            es: "Dúo lado a lado",
-            fr: "Duo côte à côte",
-            de: "Duo Seite an Seite"
-        )
-    }
-
-    static var welcomeStep2PickLabel: String {
-        t(
-            en: "2. Choose Your Cat(s)",
-            zhHans: "2. 选择哪只小猫",
-            zhHant: "2. 選擇哪隻小貓",
-            ja: "2. パートナーの猫を選ぶ",
-            ko: "2. 고양이 선택하기",
-            es: "2. Elige tu(s) Gato(s)",
-            fr: "2. Choisir votre/vos Chat(s)",
-            de: "2. Katze(n) auswählen"
         )
     }
 
@@ -3106,123 +3030,6 @@ enum L10n {
             es: "Pasa el cursor para acariciar · Arrastra para mover",
             fr: "Survolez pour caresser · Glissez pour déplacer",
             de: "Zum Streicheln darüberfahren · Zum Verschieben ziehen"
-        )
-    }
-
-    static var welcomeCard1Title: String {
-        t(
-            en: "Switch Companions & Settings",
-            zhHans: "切换伙伴与设置",
-            zhHant: "切換夥伴與設定",
-            ja: "パートナー切替と設定",
-            ko: "파트너 전환 및 설정",
-            es: "Cambiar Compañero y Ajustes",
-            fr: "Compagnons & Réglages",
-            de: "Begleiter & Einstellungen"
-        )
-    }
-
-    static var welcomeCard1Body: String {
-        t(
-            en: "Right-click your cat or click the menu bar paw icon to switch breeds, outfits, keyboards, and sounds.",
-            zhHans: "右键点击小猫或点击顶部菜单栏爪印图标，即可切换猫咪品种、穿搭、键盘配色与音效。",
-            zhHant: "右鍵點擊小貓或點擊頂部選單列爪印圖示，即可切換貓咪品種、穿搭、鍵盤配色與音效。",
-            ja: "猫を右クリック、またはメニューバーの肉球アイコンから猫種・コーデ・キーボード・音声を変更できます。",
-            ko: "고양이를 우클릭하거나 메뉴 막대 발바닥 아이콘을 눌러 품종, 의상, 키보드, 사운드를 바꿀 수 있어요.",
-            es: "Haz clic derecho en tu gato o en el icono de la barra de menú para cambiar razas, accesorios, teclados y sonidos.",
-            fr: "Faites un clic droit sur le chat ou cliquez sur l'icône de la barre des menus pour changer de race, tenue, clavier et sons.",
-            de: "Rechtsklicke auf deine Katze oder das Menüleisten-Symbol, um Rassen, Outfits, Tastaturen und Sounds zu wechseln."
-        )
-    }
-
-    static var welcomeCard2Title: String {
-        t(
-            en: "Solo & Duo Mode",
-            zhHans: "单只与搭档模式",
-            zhHant: "單隻與搭檔模式",
-            ja: "ソロ＆デュオモード",
-            ko: "솔로 및 듀오 모드",
-            es: "Modo Solo y Dúo",
-            fr: "Mode Solo & Duo",
-            de: "Solo- & Duo-Modus"
-        )
-    }
-
-    static var welcomeCard2Body: String {
-        t(
-            en: "Switch anytime between Solo and Duo Mode so two companions can type, nap, and play side by side.",
-            zhHans: "随时在单只与搭档模式间自由切换，让两只小猫并肩敲键盘、打盹与互动玩耍。",
-            zhHant: "隨時在單隻與搭檔模式間自由切換，讓兩隻小貓並肩敲鍵盤、打盹與互動玩耍。",
-            ja: "ソロモードとデュオモードをいつでも切替可能。2匹の猫が並んでタイピングやお昼寝を楽しみます。",
-            ko: "언제든 솔로와 듀오 모드를 전환해 두 마리 고양이가 나란히 타이핑하고 어울리게 해보세요.",
-            es: "Cambia cuando quieras entre modo Solo y Dúo para que dos gatos tecleen y jueguen juntos.",
-            fr: "Passez librement du mode Solo au mode Duo pour voir deux compagnons taper et jouer côte à côte.",
-            de: "Wechsle jederzeit zwischen Solo- und Duo-Modus, damit zwei Katzen gemeinsam tippen und spielen."
-        )
-    }
-
-    static var welcomeCard3Title: String {
-        t(
-            en: "Pet, Drag & Desk Surprises",
-            zhHans: "抚摸、拎起与节日彩蛋",
-            zhHant: "撫摸、拎起與節日彩蛋",
-            ja: "なでなで・移動・サプライズ",
-            ko: "쓰다듬기, 드래그 & 깜짝 이벤트",
-            es: "Acariciar, Arrastrar y Sorpresas",
-            fr: "Caresser, Déplacer & Surprises",
-            de: "Streicheln, Ziehen & Überraschungen"
-        )
-    }
-
-    static var welcomeCard3Body: String {
-        t(
-            en: "Pet the head or belly for purrs, drag the scruff to move, double-click to play, or click festive surprises on the desk.",
-            zhHans: "抚摸头顶或肚皮听呼噜声，按住拖动位置，双击触发小动作，节日时还能点击桌面盲盒拆礼物。",
-            zhHant: "撫摸頭頂或肚皮聽呼嚕聲，按住拖動位置，雙擊觸發小動作，節日時還能點擊桌面盲盒拆禮物。",
-            ja: "頭やお腹をなでるとゴロゴロ鳴き、ドラッグで移動、ダブルクリックで遊び、季節のギフト箱も開封できます。",
-            ko: "머리나 배를 쓰다듬으면 골골송을 들려주고, 드래그로 이동하거나 더블클릭과 데스크 선물을 즐길 수 있어요.",
-            es: "Acaricia cabeza o barriga para oír ronroneos, arrastra para mover, haz doble clic para jugar o abre sorpresas festivas.",
-            fr: "Caressez la tête ou le ventre pour des ronrons, glissez pour déplacer, double-cliquez pour jouer ou ouvrez les surprises.",
-            de: "Streichle Kopf oder Bauch für Schnurren, ziehe zum Verschieben, doppelklicke zum Spielen oder öffne Festtags-Boxen."
-        )
-    }
-
-    static var welcomeActionSwitchToDuo: String {
-        t(
-            en: "Try Duo Mode",
-            zhHans: "切换搭档模式",
-            zhHant: "切換搭檔模式",
-            ja: "デュオモードにする",
-            ko: "듀오 모드로 전환",
-            es: "Probar Modo Dúo",
-            fr: "Essayer le Mode Duo",
-            de: "Duo-Modus testen"
-        )
-    }
-
-    static var welcomeActionSwitchToSolo: String {
-        t(
-            en: "Switch to Solo",
-            zhHans: "切回单只模式",
-            zhHant: "切回單隻模式",
-            ja: "ソロモードに戻す",
-            ko: "솔로 모드로 전환",
-            es: "Volver a Solo",
-            fr: "Passer en Solo",
-            de: "Zu Solo wechseln"
-        )
-    }
-
-    static var welcomeActionSwitchCat: String {
-        t(
-            en: "Switch Cat",
-            zhHans: "换只小猫",
-            zhHant: "換隻小貓",
-            ja: "猫を変える",
-            ko: "고양이 바꾸기",
-            es: "Cambiar Gato",
-            fr: "Changer de Chat",
-            de: "Katze wechseln"
         )
     }
 
