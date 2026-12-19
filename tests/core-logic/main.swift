@@ -22,6 +22,22 @@ private func cleanupHotkeyDefaults() {
 }
 
 let args = CommandLine.arguments
+
+if args.contains("--existing-preferences") {
+    let d = UserDefaults.standard
+    let values = ["kkPaw.AutoHideFullscreen", "kkPaw.ChristmasMode",
+                  "kkPaw.MigratedAutoHideFullscreenDefaultV1", "kkPaw.MigratedChristmasModeToAutoV1"]
+    for key in values { d.removeObject(forKey: key) }
+    d.set(false, forKey: values[0])
+    d.set("off", forKey: values[1])
+    let settings = CatSettings.shared
+    let saved = !settings.autoHideFullscreen && settings.christmasMode == .off
+    for key in values { d.removeObject(forKey: key) }
+    check(saved, "First launch after upgrade overwrote explicit choices")
+    print("PASS: Explicit preferences survive migration")
+    exit(0)
+}
+
 if args.contains("--hotkey-negative") {
     let d = UserDefaults.standard
     d.set(true, forKey: hotkeyEnabledKey)
@@ -214,3 +230,17 @@ do {
 }
 
 print("ALL CORE-LOGIC CHECKS PASSED")
+
+do {
+    let app = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: app) }
+    try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+    let raw = try PropertyListSerialization.data(fromPropertyList: ["CFBundleShortVersionString":"2.1.0"], format: .xml, options: 0)
+    try raw.write(to: app.appendingPathComponent("Contents/Info.plist"))
+    check(UpdateManager.matchesRelease("kkPaw-v2.1.0", app: app), "Matching update rejected")
+    check(!UpdateManager.matchesRelease("2.2.0", app: app), "Old app accepted for new release")
+    check(UpdateManager.completionAction(silent: true, restart: false) == .deferUntilNextLaunch, "Unexpected restart")
+    check(UpdateManager.completionAction(silent: true, restart: true) == .restart, "Restart skipped")
+    check(UpdateManager.completionAction(silent: false, restart: false) == .ask, "Manual prompt skipped")
+    print("PASS: Update payload and restart preferences")
+}

@@ -8,6 +8,9 @@
 #include <sstream>
 #include <cstdlib>
 #include <sys/stat.h>
+#include <unistd.h>
+#include <cstdio>
+#include <cerrno>
 #include "KeyMap.hpp"
 #include "InputEngine.hpp"
 
@@ -32,6 +35,24 @@ enum class EyeColorTheme : int {
     SoftAmber = 4,
     ReferenceHazel = 5
 };
+
+// Keep the last working preferences if a write or flush fails.
+inline bool writePreferenceFile(const std::string& path, const std::string& content) {
+    std::string tmp = path + ".tmp.XXXXXX";
+    int fd = mkstemp(tmp.data());
+    if (fd < 0) return false;
+    size_t offset = 0;
+    while (offset < content.size()) {
+        ssize_t n = write(fd, content.data() + offset, content.size() - offset);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        offset += static_cast<size_t>(n);
+    }
+    bool complete = offset == content.size() && fsync(fd) == 0;
+    if (close(fd) == 0 && complete && std::rename(tmp.c_str(), path.c_str()) == 0) return true;
+    unlink(tmp.c_str());
+    return false;
+}
 
 struct CatSettings {
     bool showKeyBadges = true;
@@ -110,8 +131,7 @@ struct CatSettings {
         std::string parent = dir.substr(0, dir.find_last_of('/'));
         mkdir(parent.c_str(), 0755);
         mkdir(dir.c_str(), 0755);
-        std::ofstream f(dir + "/config.ini");
-        if (!f.is_open()) return;
+        std::ostringstream f;
         f << "showKeyBadges=" << (showKeyBadges ? 1 : 0) << "\n"
           << "showMouseBadges=" << (showMouseBadges ? 1 : 0) << "\n"
           << "showKeyLegends=" << (showKeyLegends ? 1 : 0) << "\n"
@@ -134,6 +154,7 @@ struct CatSettings {
         if (posX != -99999 && posY != -99999) {
             f << "posX=" << posX << "\nposY=" << posY << "\n";
         }
+        if (f.good()) writePreferenceFile(dir + "/config.ini", f.str());
     }
 };
 

@@ -289,14 +289,13 @@ static bool isAutoStartEnabled() {
 static bool setAutoStartEnabled(bool enable) {
     std::string path = getAutostartFilePath();
     if (!enable) {
-        std::remove(path.c_str());
-        return true;
+        return unlink(path.c_str()) == 0 || errno == ENOENT;
     }
     std::string dir = getAutostartDir();
     g_mkdir_with_parents(dir.c_str(), 0755);
     std::string exe = getSelfExePath();
-    std::ofstream f(path);
-    if (!f.is_open()) return false;
+    if (exe.empty()) return false;
+    std::ostringstream f;
     f << "[Desktop Entry]\n"
       << "Type=Application\n"
       << "Name=KuroCat\n"
@@ -306,7 +305,7 @@ static bool setAutoStartEnabled(bool enable) {
       << "Icon=kurocat\n"
       << "Terminal=false\n"
       << "X-GNOME-Autostart-enabled=true\n";
-    return f.good();
+    return f.good() && writePreferenceFile(path, f.str());
 }
 
 static void updateInputShape(LinuxApp& app) {
@@ -611,8 +610,7 @@ static std::string shQuote(const std::string& s) {
 static void writeUserDesktopEntry(const std::string& exePath) {
     std::string dir = homeDir() + "/.local/share/applications";
     g_mkdir_with_parents(dir.c_str(), 0755);
-    std::ofstream f(dir + "/kurocat.desktop");
-    if (!f.is_open()) return;
+    std::ostringstream f;
     f << "[Desktop Entry]\n"
       << "Name=KuroCat\n"
       << "Name[zh_CN]=KuroCat 黑猫键盘桌宠\n"
@@ -624,6 +622,7 @@ static void writeUserDesktopEntry(const std::string& exePath) {
       << "Type=Application\n"
       << "Categories=Utility;Amusement;\n"
       << "StartupNotify=false\n";
+    if (f.good()) writePreferenceFile(dir + "/kurocat.desktop", f.str());
 }
 
 static void startInAppUpdate() {
@@ -810,7 +809,13 @@ static void showPopupMenu(LinuxApp& app, GdkEventButton* evt) {
     }));
 
     addCheck(tr("开机自动启动", "Launch at Login"), isAutoStartEnabled(), G_CALLBACK(+[](GtkCheckMenuItem* item, gpointer) {
-        setAutoStartEnabled(gtk_check_menu_item_get_active(item));
+        if (!setAutoStartEnabled(gtk_check_menu_item_get_active(item))) {
+            GtkWidget* dlg = gtk_message_dialog_new(GTK_WINDOW(g_app->window), GTK_DIALOG_MODAL,
+                GTK_MESSAGE_WARNING, GTK_BUTTONS_OK, "%s", g_app->settings.isEnglish
+                ? "Could not change the login setting." : "更改开机启动设置失败。");
+            gtk_dialog_run(GTK_DIALOG(dlg));
+            gtk_widget_destroy(dlg);
+        }
     }));
 
     addCheck(tr("高帧率 60fps（电脑卡顿时请关闭）", "High FPS 60fps"), app.settings.highFrameRate, G_CALLBACK(+[](GtkCheckMenuItem* item, gpointer) {

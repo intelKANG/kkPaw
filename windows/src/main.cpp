@@ -1077,7 +1077,10 @@ void showContextMenu(AppState& app, POINT screenPt) {
             }
             break;
         case CMD_TOGGLE_AUTOSTART:
-            setAutoStartEnabled(!isAutoStartEnabled());
+            if (!setAutoStartEnabled(!isAutoStartEnabled())) {
+                showTrayBalloon(app, L"KuroCat",
+                    tr(L"\u66f4\u6539\u5f00\u673a\u542f\u52a8\u8bbe\u7f6e\u5931\u8d25", L"Could not change the startup setting."));
+            }
             break;
         case CMD_TOGGLE_BADGES:
             app.settings.showKeyBadges = !app.settings.showKeyBadges;

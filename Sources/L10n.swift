@@ -1799,6 +1799,19 @@ enum L10n {
         )
     }
 
+    static var operationIncomplete: String {
+        t(
+            en: "Could not finish. Check System Settings and try again.",
+            zhHans: "操作未完成，请检查系统设置后重试。",
+            zhHant: "操作未完成，請檢查系統設定後重試。",
+            ja: "完了できませんでした。システム設定を確認して再試行してください。",
+            ko: "완료하지 못했습니다. 시스템 설정을 확인하고 다시 시도하세요.",
+            es: "No se pudo completar. Revisa Ajustes del Sistema y vuelve a intentarlo.",
+            fr: "Opération incomplète. Vérifiez les réglages système et réessayez.",
+            de: "Vorgang unvollständig. Systemeinstellungen prüfen und erneut versuchen."
+        )
+    }
+
     static var resetPermissionCache: String {
         t(
             en: "Reset Permission Cache",
@@ -2471,6 +2484,19 @@ enum L10n {
             es: "No se encontró kkPaw.app en el archivo descargado.",
             fr: "kkPaw.app est introuvable dans l'archive téléchargée.",
             de: "kkPaw.app wurde im heruntergeladenen Archiv nicht gefunden."
+        )
+    }
+
+    static var updateVersionMismatch: String {
+        t(
+            en: "The downloaded app version does not match the release.",
+            zhHans: "下载的应用与发布版本不一致，已保留当前版本。",
+            zhHant: "下載的應用程式與發佈版本不符，已保留目前版本。",
+            ja: "ダウンロードしたアプリのバージョンが一致しません。",
+            ko: "다운로드한 앱 버전이 일치하지 않습니다.",
+            es: "La versión descargada no coincide con la publicada.",
+            fr: "La version téléchargée diffère de la version publiée.",
+            de: "Die heruntergeladene Version stimmt nicht mit der Veröffentlichung überein."
         )
     }
 

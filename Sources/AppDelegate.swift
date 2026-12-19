@@ -42,51 +42,51 @@ enum LaunchAtLoginManager {
     @discardableResult
     static func setEnabled(_ enable: Bool, openSettingsIfApprovalNeeded: Bool = false) -> Bool {
         let fm = FileManager.default
-        for legacyURL in legacyLaunchAgentURLs where fm.fileExists(atPath: legacyURL.path) {
-            try? fm.removeItem(at: legacyURL)
+        func removeAgents(_ urls: [URL]) -> Bool {
+            var ok = true
+            for url in urls where fm.fileExists(atPath: url.path) {
+                // Never recursively delete an unexpected directory at a plist path.
+                guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+                else { ok = false; continue }
+                do { try fm.removeItem(at: url) } catch { ok = false }
+            }
+            return ok
         }
 
         if #available(macOS 13.0, *) {
-            // Remove legacy LaunchAgent plist so SMAppService never double-launches the app
-            if fm.fileExists(atPath: launchAgentURL.path) {
-                try? fm.removeItem(at: launchAgentURL)
-            }
+            let service = SMAppService.mainApp
             do {
                 if enable {
-                    if SMAppService.mainApp.status != .enabled {
-                        try SMAppService.mainApp.register()
+                    if service.status != .enabled && service.status != .requiresApproval {
+                        try service.register()
                     }
-                    if openSettingsIfApprovalNeeded && SMAppService.mainApp.status == .requiresApproval {
-                        SMAppService.openSystemSettingsLoginItems()
+                    if service.status == .requiresApproval {
+                        if openSettingsIfApprovalNeeded { SMAppService.openSystemSettingsLoginItems() }
+                        return true
                     }
-                } else {
-                    let status = SMAppService.mainApp.status
-                    if status == .enabled || status == .requiresApproval {
-                        try SMAppService.mainApp.unregister()
-                    }
+                    guard service.status == .enabled else { return false }
+                } else if service.status == .enabled || service.status == .requiresApproval {
+                    try service.unregister()
                 }
-                return true
+                return removeAgents(legacyLaunchAgentURLs + [launchAgentURL])
             } catch {
-                if enable {
-                    return writeLaunchAgentPlist()
-                }
-                return false
+                guard enable, service.status != .requiresApproval else { return false }
             }
         }
-
         if enable {
-            return writeLaunchAgentPlist()
-        } else {
-            if fm.fileExists(atPath: launchAgentURL.path) {
-                try? fm.removeItem(at: launchAgentURL)
-            }
-            return true
+            guard writeLaunchAgentPlist() else { return false }
+            return removeAgents(legacyLaunchAgentURLs)
         }
+        return removeAgents(legacyLaunchAgentURLs + [launchAgentURL])
     }
 
     private static func writeLaunchAgentPlist() -> Bool {
         let fm = FileManager.default
         let url = launchAgentURL
+        if fm.fileExists(atPath: url.path),
+           (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) != true {
+            return false
+        }
         do {
             try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             let appPath = Bundle.main.bundlePath
@@ -2164,21 +2164,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func performTCCResetAndRelaunch() {
         guard !isResettingTCC else { return }
         isResettingTCC = true
-        let bundleURL = Bundle.main.bundleURL
+        InputEngine.shared.preparePermissionReset()
         DispatchQueue.global(qos: .userInitiated).async {
-            _ = InputEngine.shared.resetStaleTCCPermission()
+            let success = InputEngine.resetStaleTCCPermission()
             DispatchQueue.main.async {
+                self.isResettingTCC = false
+                guard success else {
+                    self.showOperationFailure(L10n.resetPermissionCache)
+                    return
+                }
                 UserDefaults.standard.set(true, forKey: "kkPaw.AutoPromptListenEventOnce")
                 UserDefaults.standard.synchronize()
-                let config = NSWorkspace.OpenConfiguration()
-                config.createsNewApplicationInstance = true
-                NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { _, _ in
-                    DispatchQueue.main.async {
-                        NSApp.terminate(nil)
-                    }
-                }
+                self.relaunchApp()
             }
         }
+    }
+
+    private func showOperationFailure(_ operation: String) {
+        let alert = NSAlert()
+        alert.messageText = operation
+        alert.informativeText = L10n.operationIncomplete
+        alert.runModal()
     }
 
     @objc private func openHotkeyRecorder() {
@@ -2276,7 +2282,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleAutoStart() {
         let next = !isAutoStartEnabled()
-        _ = setAutoStartEnabled(next, openSettingsIfApprovalNeeded: next)
+        if !setAutoStartEnabled(next, openSettingsIfApprovalNeeded: next) {
+            showOperationFailure(L10n.launchAtLogin)
+        }
     }
 
     @objc private func toggleKeyBadges() {
@@ -2770,9 +2778,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let bundleURL = Bundle.main.bundleURL
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { _, _ in
+        NSWorkspace.shared.openApplication(at: bundleURL, configuration: config) { app, error in
             DispatchQueue.main.async {
-                NSApp.terminate(nil)
+                if let error {
+                    NSApp.presentError(error)
+                } else if app != nil {
+                    NSApp.terminate(nil)
+                } else {
+                    self.showOperationFailure(L10n.restartApp)
+                }
             }
         }
     }

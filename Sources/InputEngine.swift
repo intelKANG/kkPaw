@@ -57,6 +57,7 @@ final class InputEngine {
     // Stats (zero-allocation midnight rollover cache)
     private(set) var totalKeystrokesToday: Int = 0
     private var recentKeyTimes: [CFTimeInterval] = []
+    private var calendarObservers: [NSObjectProtocol] = []
     private var statsDayString: String = ""
     private var nextDayRolloverCFAbsoluteTime: CFAbsoluteTime = 0
 
@@ -171,6 +172,15 @@ final class InputEngine {
         }
         workspaceObservers.removeAll()
 
+        let center = NotificationCenter.default
+        calendarObservers.forEach { center.removeObserver($0) }
+        calendarObservers = [NSNotification.Name.NSSystemTimeZoneDidChange, .NSSystemClockDidChange].map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.nextDayRolloverCFAbsoluteTime = 0
+                self?.rolloverDayIfNeeded()
+            }
+        }
+
         let sleepNames: [NSNotification.Name] = [
             NSWorkspace.willSleepNotification,
             NSWorkspace.screensDidSleepNotification,
@@ -223,6 +233,8 @@ final class InputEngine {
     }
 
     func stop() {
+        calendarObservers.forEach { NotificationCenter.default.removeObserver($0) }
+        calendarObservers.removeAll()
         permissionCheckTimer?.invalidate()
         permissionCheckTimer = nil
         currentPermissionPollInterval = 0
@@ -368,10 +380,12 @@ final class InputEngine {
 
     /// Purge stale TCC code-signing requirement (e.g. after switching Apple Development -> Developer ID cert)
     /// so macOS binds Input Monitoring cleanly to the current app bundle signature.
-    @discardableResult
-    func resetStaleTCCPermission() -> Bool {
-        guard let bundleID = Bundle.main.bundleIdentifier else { return false }
+    func preparePermissionReset() {
         liveKeyboardTapVerified = false
+    }
+
+    static func resetStaleTCCPermission() -> Bool {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return false }
         var ok = true
         for service in ["ListenEvent", "Accessibility"] {
             let proc = Process()

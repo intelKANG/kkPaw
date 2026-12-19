@@ -46,6 +46,21 @@ final class UpdateManager {
     private var isChecking = false
     private var activeCheckIsManual = false
     private var isUpdating = false
+    private var installedVersion: String?
+
+    enum CompletionAction { case restart, ask, deferUntilNextLaunch }
+    static func completionAction(silent: Bool, restart: Bool) -> CompletionAction {
+        if restart { return .restart }
+        return silent ? .deferUntilNextLaunch : .ask
+    }
+
+    static func matchesRelease(_ version: String, app: URL) -> Bool {
+        let plist = app.appendingPathComponent("Contents/Info.plist")
+        guard let info = NSDictionary(contentsOf: plist),
+              let actual = info["CFBundleShortVersionString"] as? String else { return false }
+        return !version.isEmpty && normalizeVersion(actual) == normalizeVersion(version)
+    }
+
     private var isAutoCheckPending = false
     private var workspaceObservers: [NSObjectProtocol] = []
     private var activeUpdatePanel: UpdateAvailablePanel?
@@ -430,6 +445,8 @@ final class UpdateManager {
     }
 
     private func recordFailedAutoAttempt() {
+        // A successful metadata fetch must not delay a failed download by three days.
+        UserDefaults.standard.removeObject(forKey: lastCheckKey)
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: lastFailedAttemptKey)
     }
 
@@ -785,7 +802,8 @@ final class UpdateManager {
     // MARK: - Release Handling & UI Alerts
 
     private func handleFetchedRelease(_ release: GitHubRelease, manual: Bool) {
-        let localVersion = currentVersion
+        guard manual || CatSettings.shared.autoCheckUpdates else { return }
+        let localVersion = installedVersion ?? currentVersion
         let remoteVersion = Self.normalizeVersion(release.tagName)
 
         guard Self.isVersion(remoteVersion, newerThan: localVersion) else {
@@ -916,6 +934,7 @@ final class UpdateManager {
     // MARK: - Download, Verify & Atomic Install
 
     private struct InstallErrorMessages {
+        let versionMismatch: String
         let checksumMismatch: String
         let downloadedFileMissing: String
         let extractFailed: String
@@ -947,6 +966,7 @@ final class UpdateManager {
 
         // Snapshot localized strings on the main thread before dispatching background work.
         let errorMessages = InstallErrorMessages(
+            versionMismatch: L10n.updateVersionMismatch,
             checksumMismatch: Self.localizedChecksumMismatchError,
             downloadedFileMissing: L10n.updateDownloadedFileMissing,
             extractFailed: L10n.updateExtractFailed,
@@ -1218,6 +1238,11 @@ final class UpdateManager {
             return
         }
 
+        guard Self.matchesRelease(version, app: extractedAppURL) else {
+            finishInstallWithError(errorMessages.versionMismatch, releasePageURL: releasePageURL, silent: silent)
+            return
+        }
+
         // 4. Atomically replace current Bundle.main.bundleURL
         let currentAppURL = Bundle.main.bundleURL
         guard currentAppURL.pathExtension.lowercased() == "app" else {
@@ -1225,6 +1250,10 @@ final class UpdateManager {
             return
         }
 
+        if silent && !DispatchQueue.main.sync(execute: { CatSettings.shared.autoCheckUpdates }) {
+            DispatchQueue.main.async { self.isUpdating = false }
+            return
+        }
         do {
             _ = try fm.replaceItemAt(currentAppURL, withItemAt: extractedAppURL, backupItemName: nil, options: [])
         } catch {
@@ -1232,13 +1261,16 @@ final class UpdateManager {
             return
         }
 
-        // 5. Relaunch immediately for silent automatic updates (or when autoRestartOnUpdate is enabled)
         DispatchQueue.main.async {
             self.isUpdating = false
-            if silent || CatSettings.shared.autoRestartOnUpdate {
+            self.installedVersion = version
+            switch Self.completionAction(silent: silent, restart: CatSettings.shared.autoRestartOnUpdate) {
+            case .restart:
                 self.relaunchApp(at: currentAppURL, releasePageURL: releasePageURL)
-            } else {
+            case .ask:
                 self.showUpdateInstalledAlert(version: version, appURL: currentAppURL, releasePageURL: releasePageURL)
+            case .deferUntilNextLaunch:
+                break
             }
         }
     }

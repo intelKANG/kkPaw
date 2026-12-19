@@ -694,8 +694,8 @@ final class CatSettings {
         highFrameRate = Self.readBool(d, "HighFPS", default: true)
         let autoHideFsMigrationKey = "kkPaw.MigratedAutoHideFullscreenDefaultV1"
         if !d.bool(forKey: autoHideFsMigrationKey) {
-            autoHideFullscreen = true
-            d.set(true, forKey: "kkPaw.AutoHideFullscreen")
+            autoHideFullscreen = Self.readBool(d, "AutoHideFullscreen", default: true)
+            d.set(autoHideFullscreen, forKey: "kkPaw.AutoHideFullscreen")
             d.set(true, forKey: autoHideFsMigrationKey)
         } else {
             autoHideFullscreen = Self.readBool(d, "AutoHideFullscreen", default: true)
@@ -758,8 +758,8 @@ final class CatSettings {
         autoRestartOnUpdate = Self.readBool(d, "AutoRestartOnUpdate", default: true)
         let christmasAutoMigrationKey = "kkPaw.MigratedChristmasModeToAutoV1"
         if !d.bool(forKey: christmasAutoMigrationKey) {
-            christmasMode = .auto
-            d.set(ChristmasMode.auto.rawValue, forKey: "kkPaw.ChristmasMode")
+            christmasMode = Self.readString(d, "ChristmasMode").flatMap(ChristmasMode.init(rawValue:)) ?? .auto
+            d.set(christmasMode.rawValue, forKey: "kkPaw.ChristmasMode")
             d.set(true, forKey: christmasAutoMigrationKey)
         } else if let rawXmas = Self.readString(d, "ChristmasMode"),
                   let mode = ChristmasMode(rawValue: rawXmas) {

@@ -52,3 +52,5 @@ swiftc \
 "$CHECK_DIR/check-core-logic"
 "$CHECK_DIR/check-core-logic" --hotkey-negative
 "$CHECK_DIR/check-core-logic" --hotkey-overflow
+
+"$CHECK_DIR/check-core-logic" --existing-preferences
