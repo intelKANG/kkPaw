@@ -27,6 +27,29 @@ mkdir -p "$MACOS_DIR" "$RES_DIR"
 
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 
+if [ -d "$ROOT/Resources/AppIcon.icon" ] && xcrun --find actool >/dev/null 2>&1; then
+    # Recompile adaptive Light/Dark icon bundle when missing or updated
+    if [ ! -f "$ROOT/Resources/Assets.car" ] || [ ! -f "$ROOT/Resources/AppIcon.icns" ] || \
+       [ "$ROOT/Resources/AppIcon.icon/icon.json" -nt "$ROOT/Resources/Assets.car" ] || \
+       [ "$ROOT/Resources/AppIcon.icon/Assets/kkpaw_light.png" -nt "$ROOT/Resources/Assets.car" ] || \
+       [ "$ROOT/Resources/AppIcon.icon/Assets/kkpaw_dark.png" -nt "$ROOT/Resources/Assets.car" ]; then
+        echo "==> Compiling adaptive AppIcon.icon (Light + Dark)..."
+        TMP_ICON_PLIST="$(mktemp)"
+        xcrun actool "$ROOT/Resources/AppIcon.icon" \
+            --compile "$ROOT/Resources" \
+            --platform macosx \
+            --target-device mac \
+            --minimum-deployment-target 11.0 \
+            --app-icon AppIcon \
+            --output-partial-info-plist "$TMP_ICON_PLIST" >/dev/null
+        rm -f "$TMP_ICON_PLIST"
+    fi
+fi
+
+if [ -f "$ROOT/Resources/Assets.car" ]; then
+    cp "$ROOT/Resources/Assets.car" "$RES_DIR/Assets.car"
+fi
+
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
     cp "$ROOT/Resources/AppIcon.icns" "$RES_DIR/AppIcon.icns"
 else

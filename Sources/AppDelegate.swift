@@ -1228,7 +1228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Menu Bar Icon & Menus
 
     private func setupStatusItem() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
             button.image = makeMenuBarCatIcon()
             button.toolTip = "kkPaw"
@@ -2781,67 +2781,128 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.terminate(nil)
     }
 
-    // MARK: - Crisp Vector Menu Bar Cat Silhouette Icon
+    // MARK: - Crisp Vector Menu Bar Keycap Twin-Cat Silhouette Icon (Milkee & Matcha)
 
     private func makeMenuBarCatIcon() -> NSImage {
         let isChristmas = CatSettings.shared.effectiveChristmasActive
-        let size = NSSize(width: 18, height: 18)
+        let size = NSSize(width: 21, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
-            ctx.setFillColor(NSColor.black.cgColor)
+            ctx.saveGState()
+            ctx.setAllowsAntialiasing(true)
+            ctx.setShouldAntialias(true)
+            ctx.beginTransparencyLayer(auxiliaryInfo: nil)
 
+            let black = NSColor.black.cgColor
+            let yShift: CGFloat = isChristmas ? 0.5 : 0.0
+
+            // 1. Sculpted mechanical keycap base (echoing the #06-C/#06-D App Icon)
+            let cap = CGMutablePath()
+            cap.move(to: CGPoint(x: 2.1, y: 10.7 + yShift))
+            cap.addLine(to: CGPoint(x: 18.9, y: 10.7 + yShift))
+            cap.addQuadCurve(to: CGPoint(x: 19.9, y: 11.8 + yShift), control: CGPoint(x: 19.7, y: 10.7 + yShift))
+            cap.addLine(to: CGPoint(x: 20.1, y: 14.3 + yShift))
+            cap.addQuadCurve(to: CGPoint(x: 17.7, y: 16.6 + yShift), control: CGPoint(x: 20.1, y: 16.6 + yShift))
+            cap.addLine(to: CGPoint(x: 3.3, y: 16.6 + yShift))
+            cap.addQuadCurve(to: CGPoint(x: 0.9, y: 14.3 + yShift), control: CGPoint(x: 0.9, y: 16.6 + yShift))
+            cap.addLine(to: CGPoint(x: 1.1, y: 11.8 + yShift))
+            cap.addQuadCurve(to: CGPoint(x: 2.1, y: 10.7 + yShift), control: CGPoint(x: 1.3, y: 10.7 + yShift))
+            cap.closeSubpath()
+            // Subtle LED / KK pill indicator on bottom-right of keycap
+            let ledRect = CGRect(x: 14.3, y: 13.7 + yShift, width: 3.3, height: 1.25)
+            cap.addPath(CGPath(roundedRect: ledRect, cornerWidth: 0.62, cornerHeight: 0.62, transform: nil))
+
+            ctx.setFillColor(black)
+            ctx.addPath(cap)
+            ctx.fillPath(using: .evenOdd)
+
+            // 2. Right cat: Matcha (taller, alert pointed tabby ears)
+            let matcha = CGMutablePath()
+            matcha.move(to: CGPoint(x: 10.8, y: 10.0 + yShift))
+            matcha.addCurve(to: CGPoint(x: 11.4, y: 5.5 + yShift), control1: CGPoint(x: 10.5, y: 8.3 + yShift), control2: CGPoint(x: 10.8, y: 6.7 + yShift))
+            matcha.addLine(to: CGPoint(x: 12.1, y: 1.7 + yShift))
+            matcha.addQuadCurve(to: CGPoint(x: 13.0, y: 1.8 + yShift), control: CGPoint(x: 12.45, y: 1.15 + yShift))
+            matcha.addLine(to: CGPoint(x: 14.3, y: 4.1 + yShift))
+            matcha.addQuadCurve(to: CGPoint(x: 16.5, y: 4.1 + yShift), control: CGPoint(x: 15.4, y: 3.75 + yShift))
+            matcha.addLine(to: CGPoint(x: 17.8, y: 1.8 + yShift))
+            matcha.addQuadCurve(to: CGPoint(x: 18.7, y: 1.7 + yShift), control: CGPoint(x: 18.35, y: 1.15 + yShift))
+            matcha.addLine(to: CGPoint(x: 19.3, y: 5.5 + yShift))
+            matcha.addCurve(to: CGPoint(x: 19.6, y: 10.0 + yShift), control1: CGPoint(x: 19.9, y: 6.8 + yShift), control2: CGPoint(x: 20.1, y: 8.5 + yShift))
+            matcha.closeSubpath()
+            matcha.addEllipse(in: CGRect(x: 12.6, y: 6.4 + yShift, width: 1.85, height: 1.85))
+            matcha.addEllipse(in: CGRect(x: 16.2, y: 6.4 + yShift, width: 1.85, height: 1.85))
+            ctx.addPath(matcha)
+            ctx.fillPath(using: .evenOdd)
+
+            // 3. Left cat: Milkee (chubby round cheeks, softer shorter ears)
+            let milkee = CGMutablePath()
+            milkee.move(to: CGPoint(x: 1.4, y: 10.0 + yShift))
+            milkee.addCurve(to: CGPoint(x: 2.0, y: 6.0 + yShift), control1: CGPoint(x: 0.9, y: 8.5 + yShift), control2: CGPoint(x: 1.2, y: 7.0 + yShift))
             if isChristmas {
-                // Cat silhouette shifted slightly down so a jaunty template Santa hat perches on the crown/left ear
-                let headPath = CGMutablePath()
-                headPath.move(to: CGPoint(x: 3.0, y: 10.0))
-                headPath.addLine(to: CGPoint(x: 3.4, y: 7.8))
-                headPath.addQuadCurve(to: CGPoint(x: 10.6, y: 6.8), control: CGPoint(x: 7.0, y: 7.1))
-                headPath.addLine(to: CGPoint(x: 14.5, y: 3.8))
-                headPath.addLine(to: CGPoint(x: 15.0, y: 10.0))
-                headPath.addCurve(to: CGPoint(x: 9.0, y: 17.0), control1: CGPoint(x: 16.0, y: 14.3), control2: CGPoint(x: 13.0, y: 17.0))
-                headPath.addCurve(to: CGPoint(x: 3.0, y: 10.0), control1: CGPoint(x: 5.0, y: 17.0), control2: CGPoint(x: 2.0, y: 14.3))
-                headPath.closeSubpath()
+                // Smooth crown line tucked under Santa hat brim (right ear still peeking out)
+                milkee.addQuadCurve(to: CGPoint(x: 7.5, y: 4.8 + yShift), control: CGPoint(x: 4.6, y: 4.9 + yShift))
+            } else {
+                milkee.addLine(to: CGPoint(x: 2.6, y: 3.1))
+                milkee.addQuadCurve(to: CGPoint(x: 3.6, y: 3.0), control: CGPoint(x: 3.0, y: 2.4))
+                milkee.addLine(to: CGPoint(x: 4.9, y: 4.7))
+                milkee.addQuadCurve(to: CGPoint(x: 7.1, y: 4.7), control: CGPoint(x: 6.0, y: 4.25))
+            }
+            milkee.addLine(to: CGPoint(x: 8.4, y: 3.0 + yShift))
+            milkee.addQuadCurve(to: CGPoint(x: 9.4, y: 3.1 + yShift), control: CGPoint(x: 9.0, y: 2.4 + yShift))
+            milkee.addLine(to: CGPoint(x: 10.0, y: 6.0 + yShift))
+            milkee.addCurve(to: CGPoint(x: 10.3, y: 10.0 + yShift), control1: CGPoint(x: 10.7, y: 7.1 + yShift), control2: CGPoint(x: 10.8, y: 8.6 + yShift))
+            milkee.closeSubpath()
 
-                // Punch out cute cat eyes
-                headPath.addEllipse(in: CGRect(x: 5.4, y: 10.3, width: 2.4, height: 2.2))
-                headPath.addEllipse(in: CGRect(x: 10.2, y: 10.3, width: 2.4, height: 2.2))
+            // Crisp separation halo between the two cats
+            ctx.saveGState()
+            ctx.setBlendMode(.clear)
+            ctx.setLineWidth(1.1)
+            ctx.setLineJoin(.round)
+            ctx.addPath(milkee)
+            ctx.strokePath()
+            ctx.restoreGState()
 
-                ctx.addPath(headPath)
-                ctx.fillPath(using: .evenOdd)
+            milkee.addEllipse(in: CGRect(x: 3.25, y: 6.7 + yShift, width: 1.85, height: 1.85))
+            milkee.addEllipse(in: CGRect(x: 6.8, y: 6.7 + yShift, width: 1.85, height: 1.85))
+            ctx.setFillColor(black)
+            ctx.addPath(milkee)
+            ctx.fillPath(using: .evenOdd)
 
-                // Tilted Santa cap perched above the negative-space cutout brim
-                let capPath = CGMutablePath()
-                capPath.move(to: CGPoint(x: 2.8, y: 5.9))
-                capPath.addQuadCurve(to: CGPoint(x: 10.8, y: 5.0), control: CGPoint(x: 6.7, y: 4.8))
-                capPath.addCurve(to: CGPoint(x: 2.8, y: 2.8), control1: CGPoint(x: 9.4, y: 1.4), control2: CGPoint(x: 5.6, y: 0.7))
-                capPath.addQuadCurve(to: CGPoint(x: 2.8, y: 5.9), control: CGPoint(x: 4.0, y: 4.2))
-                capPath.closeSubpath()
-                ctx.addPath(capPath)
+            // Optional Christmas Santa cap perched jauntily on Milkee's crown
+            if isChristmas {
+                let santaCap = CGMutablePath()
+                santaCap.move(to: CGPoint(x: 2.0, y: 4.9))
+                santaCap.addQuadCurve(to: CGPoint(x: 8.0, y: 4.0), control: CGPoint(x: 5.0, y: 3.7))
+                santaCap.addCurve(to: CGPoint(x: 1.9, y: 2.4), control1: CGPoint(x: 6.8, y: 1.1), control2: CGPoint(x: 4.0, y: 0.7))
+                santaCap.addQuadCurve(to: CGPoint(x: 2.0, y: 4.9), control: CGPoint(x: 2.9, y: 3.6))
+                santaCap.closeSubpath()
+                ctx.setFillColor(black)
+                ctx.addPath(santaCap)
                 ctx.fillPath()
-
-                // Crisp pom-pom dot at the drooping tip
-                ctx.fillEllipse(in: CGRect(x: 0.5, y: 2.4, width: 2.6, height: 2.6))
-                return true
+                ctx.fillEllipse(in: CGRect(x: 0.3, y: 2.1, width: 2.0, height: 2.0))
             }
 
-            // Cute cat head silhouette with ears
-            let path = CGMutablePath()
-            path.move(to: CGPoint(x: 3.0, y: 8.5))
-            path.addLine(to: CGPoint(x: 3.5, y: 2.5))
-            path.addLine(to: CGPoint(x: 7.2, y: 6.0))
-            path.addQuadCurve(to: CGPoint(x: 10.8, y: 6.0), control: CGPoint(x: 9.0, y: 5.5))
-            path.addLine(to: CGPoint(x: 14.5, y: 2.5))
-            path.addLine(to: CGPoint(x: 15.0, y: 8.5))
-            path.addCurve(to: CGPoint(x: 9.0, y: 15.5), control1: CGPoint(x: 16.0, y: 12.8), control2: CGPoint(x: 13.0, y: 15.5))
-            path.addCurve(to: CGPoint(x: 3.0, y: 8.5), control1: CGPoint(x: 5.0, y: 15.5), control2: CGPoint(x: 2.0, y: 12.8))
-            path.closeSubpath()
+            // 4. Crisp horizontal gap separating cats from keycap + two outer paws draping over rim
+            ctx.saveGState()
+            ctx.setBlendMode(.clear)
+            ctx.fill(CGRect(x: 0.7, y: 9.75 + yShift, width: 19.6, height: 1.05))
+            ctx.restoreGState()
 
-            // Punch out cute cat eyes
-            path.addEllipse(in: CGRect(x: 5.4, y: 8.8, width: 2.4, height: 2.2))
-            path.addEllipse(in: CGRect(x: 10.2, y: 8.8, width: 2.4, height: 2.2))
+            let paws = [
+                CGRect(x: 2.4, y: 9.6 + yShift, width: 2.9, height: 2.1),
+                CGRect(x: 15.7, y: 9.6 + yShift, width: 2.9, height: 2.1)
+            ]
+            for paw in paws {
+                ctx.saveGState()
+                ctx.setBlendMode(.clear)
+                ctx.fillEllipse(in: paw.insetBy(dx: -0.65, dy: -0.65))
+                ctx.restoreGState()
+                ctx.setFillColor(black)
+                ctx.fillEllipse(in: paw)
+            }
 
-            ctx.addPath(path)
-            ctx.fillPath(using: .evenOdd)
+            ctx.endTransparencyLayer()
+            ctx.restoreGState()
             return true
         }
         img.isTemplate = true

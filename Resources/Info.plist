@@ -21,6 +21,8 @@
     <string>kkPaw</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
+    <key>CFBundleIconName</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.kang.kkpaw</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -30,9 +32,9 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.9.0</string>
+    <string>2.0.0</string>
     <key>CFBundleVersion</key>
-    <string>190</string>
+    <string>200</string>
     <key>LSMinimumSystemVersion</key>
     <string>11.0</string>
     <key>LSUIElement</key>
