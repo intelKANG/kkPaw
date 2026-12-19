@@ -899,11 +899,16 @@ final class KeySoundEngine {
         }
 
         newEngine.attach(source)
+        // Older Xcode SDKs cannot type-check connectNode, even behind #available.
+        #if compiler(>=6.4)
         if #available(macOS 27.0, *) {
             try? newEngine.connectNode(source, to: newEngine.mainMixerNode, format: format)
         } else {
             newEngine.connect(source, to: newEngine.mainMixerNode, format: format)
         }
+        #else
+        newEngine.connect(source, to: newEngine.mainMixerNode, format: format)
+        #endif
         newEngine.prepare()
         sourceNode = source
 
